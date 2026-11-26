@@ -214,13 +214,17 @@ func conclude_program() -> int:
 	return verdict
 
 
-## Marks the run as failed because the program was rejected before or during
-## execution (for example the interpreter hit its own safety limit). Does
-## nothing once the run has ended or while a command is in flight.
-func fail_invalid_program(block_id: String = "") -> bool:
+## Ends the run with a program-level failure decided OUTSIDE the kernel, for
+## example when the interpreter hits its own command cap before the kernel sees
+## the command. Only CAP_EXCEEDED and INVALID_PROGRAM are accepted: BUMP,
+## SUCCESS and NOT_AT_GOAL are decided by the kernel alone. Valid only while
+## idle (between commands). Returns false and changes nothing otherwise.
+func abort_run(outcome: int, block_id: String = "") -> bool:
 	if _grid == null or _robot.exec_state != RobotState.ExecState.IDLE:
 		return false
-	_fail_run(SimOutcome.Result.INVALID_PROGRAM, block_id)
+	if outcome != SimOutcome.Result.CAP_EXCEEDED and outcome != SimOutcome.Result.INVALID_PROGRAM:
+		return false
+	_fail_run(outcome, block_id)
 	return true
 
 

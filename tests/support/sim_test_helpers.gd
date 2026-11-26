@@ -84,3 +84,28 @@ static func all_record_dicts(kernel: SimKernel) -> Array:
 	for record: ActionRecord in kernel.get_records():
 		out.append(record.to_dict())
 	return out
+
+
+## Random size x size map: about 22% walls, one start, one goal and one bonus
+## bolt on distinct tiles. Deterministic for a given generator state.
+static func random_rows(rng: RandomNumberGenerator, size: int) -> Array:
+	var grid: Array = []
+	for y: int in size:
+		var line: Array[String] = []
+		for x: int in size:
+			line.append("#" if rng.randf() < 0.22 else ".")
+		grid.append(line)
+	var start := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
+	var goal := start
+	while goal == start:
+		goal = Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
+	var bolt := start
+	while bolt == start or bolt == goal:
+		bolt = Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
+	grid[start.y][start.x] = "S"
+	grid[goal.y][goal.x] = "G"
+	grid[bolt.y][bolt.x] = "*"
+	var rows: Array = []
+	for y: int in size:
+		rows.append("".join(grid[y]))
+	return rows

@@ -43,7 +43,7 @@ func test_methods_before_setup_are_safe_no_ops() -> void:
 	assert_eq(kernel.conclude_program(), SimOutcome.Result.NONE)
 	assert_false(kernel.pause())
 	assert_false(kernel.resume())
-	assert_false(kernel.fail_invalid_program())
+	assert_false(kernel.abort_run(SimOutcome.Result.INVALID_PROGRAM))
 	kernel.reset()
 	assert_eq(kernel.get_record_count(), 0)
 

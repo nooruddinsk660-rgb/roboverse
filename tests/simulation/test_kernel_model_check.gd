@@ -113,29 +113,6 @@ func test_exhaustive_covers_every_verdict_and_bonus_state() -> void:
 
 # -------------------------------------------------------- seeded random --
 
-func _random_rows(rng: RandomNumberGenerator, size: int) -> Array:
-	var grid: Array = []
-	for y: int in size:
-		var line: Array[String] = []
-		for x: int in size:
-			line.append("#" if rng.randf() < 0.22 else ".")
-		grid.append(line)
-	var start := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
-	var goal := start
-	while goal == start:
-		goal = Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
-	var bolt := start
-	while bolt == start or bolt == goal:
-		bolt = Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
-	grid[start.y][start.x] = "S"
-	grid[goal.y][goal.x] = "G"
-	grid[bolt.y][bolt.x] = "*"
-	var rows: Array = []
-	for y: int in size:
-		rows.append("".join(grid[y]))
-	return rows
-
-
 func _random_program(rng: RandomNumberGenerator, length: int) -> Array[int]:
 	var program: Array[int] = []
 	for _i: int in length:
@@ -148,7 +125,7 @@ func test_seeded_random_maps_and_long_programs_match_the_oracle() -> void:
 	rng.seed = 20261125
 	var runs: int = 0
 	for _round: int in 120:
-		var rows: Array = _random_rows(rng, rng.randi_range(3, 9))
+		var rows: Array = H.random_rows(rng, rng.randi_range(3, 9))
 		var heading: int = rng.randi_range(0, 3)
 		var program: Array[int] = _random_program(rng, rng.randi_range(0, 650))
 		if not _kernel_matches_oracle(rows, heading, program, "seed round %d heading %d length %d layout %s" % [_round, heading, program.size(), str(rows)]):
@@ -161,7 +138,7 @@ func test_seeded_random_runs_keep_every_invariant() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for round_index: int in 60:
-		var rows: Array = _random_rows(rng, rng.randi_range(3, 8))
+		var rows: Array = H.random_rows(rng, rng.randi_range(3, 8))
 		var heading: int = rng.randi_range(0, 3)
 		var kernel: SimKernel = H.kernel_for(rows, heading)
 		var grid: WorldGrid = kernel.get_grid()

@@ -74,3 +74,28 @@ static func run(rows: Array, start_heading: int, program: Array[int]) -> Diction
 		"bonus": bonus,
 		"outcome": outcome,
 	}
+
+
+## Expands a raw dictionary AST (the JSON program format) into primitive
+## command codes, with Repeat unrolled by plain recursion. Written separately
+## from ProgramInterpreter on purpose: it reads the dictionaries directly and
+## uses its own literals, so the two can disagree and expose a bug.
+static func expand(blocks: Array) -> Array[int]:
+	var out: Array[int] = []
+	for block: Dictionary in blocks:
+		match block["t"]:
+			"forward":
+				out.append(0)
+			"turn_left":
+				out.append(1)
+			"turn_right":
+				out.append(2)
+			"repeat":
+				for _i: int in int(block["n"]):
+					out.append_array(expand(block["body"]))
+	return out
+
+
+## Convenience: expand a program dictionary and run it on a map.
+static func run_program(rows: Array, start_heading: int, program_dict: Dictionary) -> Dictionary:
+	return run(rows, start_heading, expand(program_dict["blocks"]))

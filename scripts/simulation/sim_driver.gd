@@ -1,72 +1,67 @@
 class_name SimDriver
 extends Node
-## Scene-tree adapter for SimKernel: turns Godot's fixed physics frames into
-## simulation ticks and feeds the kernel a list of primitive commands.
+## Scene-tree adapter for ProgramRunner: turns Godot's fixed physics frames into
+## simulation ticks and forwards the player's run controls.
 ##
-## This is the ONLY place the simulation touches the scene tree, and it holds
-## no simulation rules of its own. All gameplay maths stays in SimKernel.
+## This is the ONLY place the simulation touches the scene tree, and it holds no
+## rules of its own. Programs are interpreted by ProgramInterpreter, physics by
+## SimKernel, and the two are connected by ProgramRunner; the driver just
+## supplies time.
 ##
 ## Speed: 1x runs one tick per physics frame (60 ticks/s), 2x runs two. The
-## kernel cannot tell the difference, so speed never changes a result, a tick
+## runner cannot tell the difference, so speed never changes a result, a tick
 ## count or a record.
-##
-## Command source: for milestone M0 the driver replays a plain list of command
-## types. In M1 the program interpreter takes over this role; the kernel-facing
-## half of this class (begin_command / tick / conclude_program) will not change.
 ##
 ## Lifecycle: when the app is backgrounded or loses focus the driver pauses.
 ## It NEVER resumes on its own, so the robot cannot start moving unexpectedly
 ## when a child returns to the game.
+##
+## UI code should read state from get_runner() (interpreter and kernel signals
+## and queries) and call the control methods below. It must never change the
+## kernel directly.
 
+## Re-emitted from the runner so scenes can connect to the driver alone.
 signal run_finished(outcome: int)
 
 const SPEED_1X: int = 1
 const SPEED_2X: int = 2
 
-var _kernel: SimKernel = SimKernel.new()
-var _commands: Array[int] = []
-var _cursor: int = 0
-var _running: bool = false
+var _runner: ProgramRunner = ProgramRunner.new()
 var _ticks_per_frame: int = SPEED_1X
 
 
 func _ready() -> void:
+	_runner.run_finished.connect(_on_run_finished)
 	# Fixed-step logic belongs in _physics_process; nothing to do per render frame.
 	set_process(false)
 	set_physics_process(true)
 
 
-## Read-only access for presentation. Treat as read-only.
+func get_runner() -> ProgramRunner:
+	return _runner
+
+
 func get_kernel() -> SimKernel:
-	return _kernel
+	return _runner.get_kernel()
 
 
-## Binds a grid and starting heading. Stops any run in progress.
-func configure(grid: WorldGrid, start_heading: int) -> Error:
-	_running = false
-	_commands.clear()
-	_cursor = 0
-	return _kernel.setup(grid, start_heading)
+## Validates the program and binds it to a map. See ProgramRunner.load_run.
+func load_run(grid: WorldGrid, start_heading: int, program: Program, rules: ProgramRules) -> bool:
+	return _runner.load_run(grid, start_heading, program, rules)
 
 
-## Resets the robot and starts replaying [param commands] from the beginning.
-## Returns false (and starts nothing) when the driver is not configured.
-func start(commands: Array[int]) -> bool:
-	if _kernel.get_grid() == null:
-		return false
-	_kernel.reset()
-	_commands = commands.duplicate()
-	_cursor = 0
-	_running = true
-	return true
+func start() -> bool:
+	return _runner.start()
 
 
-## Stops the run and returns Pip to the start tile. The grid is kept.
+## Back to the start tile; the program stays loaded.
 func reset() -> void:
-	_running = false
-	_commands.clear()
-	_cursor = 0
-	_kernel.reset()
+	_runner.reset()
+
+
+## Executes exactly one primitive command, then pauses.
+func step() -> bool:
+	return _runner.step()
 
 
 ## Playback speed: SPEED_1X or SPEED_2X. Returns false for anything else.
@@ -82,31 +77,23 @@ func get_speed() -> int:
 
 
 func is_running() -> bool:
-	return _running
+	return _runner.is_active()
 
 
 func is_paused() -> bool:
-	return _kernel.is_paused()
-
-
-## Index of the next command to start (equals the count started so far).
-func get_command_cursor() -> int:
-	return _cursor
-
-
-func get_command_count() -> int:
-	return _commands.size()
+	return _runner.is_paused()
 
 
 func pause() -> bool:
-	return _running and _kernel.pause()
+	return _runner.pause()
 
 
 func resume() -> bool:
-	return _running and _kernel.resume()
+	return _runner.resume()
 
 
 func _physics_process(_delta: float) -> void:
+	# The frame delta is deliberately ignored: logic is tick-based, not time-based.
 	step_ticks(_ticks_per_frame)
 
 
@@ -114,35 +101,13 @@ func _physics_process(_delta: float) -> void:
 ## clock deterministically without waiting for real frames.
 func step_ticks(count: int) -> void:
 	for _i: int in count:
-		if not _running:
+		if not _runner.is_active():
 			return
-		_advance_one_tick()
+		_runner.tick()
 
 
-func _advance_one_tick() -> void:
-	if _kernel.is_paused():
-		return
-	if not _kernel.is_action_active():
-		if _kernel.is_run_over():
-			_finish()
-			return
-		if _cursor >= _commands.size():
-			_kernel.conclude_program()
-			_finish()
-			return
-		var status: int = _kernel.begin_command(_commands[_cursor], "cmd_%d" % _cursor)
-		_cursor += 1
-		if status != SimKernel.BeginStatus.STARTED and status != SimKernel.BeginStatus.STARTED_BUMP:
-			_finish()  # the kernel refused and already recorded why
-			return
-	_kernel.tick()
-	if _kernel.is_run_over():
-		_finish()
-
-
-func _finish() -> void:
-	_running = false
-	run_finished.emit(_kernel.get_outcome())
+func _on_run_finished(outcome: int) -> void:
+	run_finished.emit(outcome)
 
 
 func _notification(what: int) -> void:

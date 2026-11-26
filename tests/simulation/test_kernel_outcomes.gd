@@ -268,23 +268,42 @@ func test_unknown_command_type_fails_the_run_safely() -> void:
 		assert_eq(kernel.get_grid_position(), Vector2i(2, 2), "robot untouched")
 
 
-func test_fail_invalid_program_only_works_while_idle() -> void:
+func test_abort_run_only_works_while_idle() -> void:
 	var idle: SimKernel = H.kernel_for(H.OPEN_ROOM, Heading.EAST)
-	assert_true(idle.fail_invalid_program("blk"))
+	assert_true(idle.abort_run(SimOutcome.Result.INVALID_PROGRAM, "blk"))
 	assert_eq(idle.get_outcome(), SimOutcome.Result.INVALID_PROGRAM)
 	assert_eq(idle.get_failing_block_id(), "blk")
-	assert_false(idle.fail_invalid_program("again"), "already failed")
+	assert_eq(idle.get_exec_state(), RobotState.ExecState.FAILED)
+	assert_false(idle.abort_run(SimOutcome.Result.CAP_EXCEEDED, "again"), "already failed")
+	assert_eq(idle.get_outcome(), SimOutcome.Result.INVALID_PROGRAM, "the first verdict stands")
 
 	var busy: SimKernel = H.kernel_for(H.OPEN_ROOM, Heading.EAST)
 	busy.begin_command(SimCommand.Type.FORWARD)
-	assert_false(busy.fail_invalid_program("blk"))
+	assert_false(busy.abort_run(SimOutcome.Result.INVALID_PROGRAM, "blk"))
 	assert_eq(busy.get_outcome(), SimOutcome.Result.NONE)
 
 	var done: SimKernel = H.kernel_for(["SG"], Heading.EAST)
 	H.run_all(done, H.commands("F"))
 	done.conclude_program()
-	assert_false(done.fail_invalid_program("late"))
+	assert_false(done.abort_run(SimOutcome.Result.INVALID_PROGRAM, "late"))
 	assert_eq(done.get_outcome(), SimOutcome.Result.SUCCESS)
+
+
+func test_abort_run_accepts_cap_exceeded() -> void:
+	var kernel: SimKernel = H.kernel_for(H.OPEN_ROOM, Heading.EAST)
+	watch_signals(kernel)
+	assert_true(kernel.abort_run(SimOutcome.Result.CAP_EXCEEDED, "the_block"))
+	assert_eq(kernel.get_outcome(), SimOutcome.Result.CAP_EXCEEDED)
+	assert_eq(kernel.get_failing_block_id(), "the_block")
+	assert_signal_emit_count(kernel, "outcome_decided", 1)
+
+
+func test_abort_run_refuses_verdicts_the_kernel_alone_decides() -> void:
+	for verdict: int in [SimOutcome.Result.NONE, SimOutcome.Result.SUCCESS, SimOutcome.Result.BUMP,
+			SimOutcome.Result.NOT_AT_GOAL, 99, -1]:
+		var kernel: SimKernel = H.kernel_for(H.OPEN_ROOM, Heading.EAST)
+		assert_false(kernel.abort_run(verdict, "x"), "verdict %d" % verdict)
+		assert_eq(kernel.get_exec_state(), RobotState.ExecState.IDLE, "verdict %d left the run untouched" % verdict)
 
 
 func test_outcome_helpers() -> void:

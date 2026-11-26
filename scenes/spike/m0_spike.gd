@@ -1,23 +1,25 @@
 extends Node2D
-## M0 ENGINEERING SPIKE. Proves the simulation kernel drives Pip correctly on a
-## grid in a real Godot scene. Placeholder debug drawing only: this is not the
-## product UI and is replaced by the real simulation scene in later milestones.
+## ENGINEERING SPIKE. Proves the full pipeline (parser -> validator ->
+## interpreter -> runner -> kernel) drives Pip correctly in a real Godot scene.
+## Placeholder debug drawing only: this is not the product UI and is replaced by
+## the real simulation scene in later milestones.
 ##
 ## Controls (tap or click):
 ##   left half of the screen  -> start the next demo
 ##   right half of the screen -> toggle 1x / 2x speed
 ##
-## Every position drawn here is read from SimKernel; nothing in this file
-## decides where Pip is.
+## Every position drawn here is read from SimKernel and every highlight from
+## ProgramInterpreter; nothing in this file decides where Pip is or what runs.
 
 const MISSION_PATH: String = "res://data/missions/w1_m4_repeat_the_steps.json"
 const MARGIN: float = 48.0
 
-# {title, commands, layout (null = Mission 4 map)}
+# Each demo: {title, program (a JSON-style dictionary)}
 var _demos: Array[Dictionary] = []
 var _demo_index: int = -1
 var _driver: SimDriver
 var _title: String = ""
+var _rules: ProgramRules
 var _mission_rows: Array = []
 var _last_message: String = ""
 
@@ -27,22 +29,28 @@ func _ready() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("M0 spike: could not read %s" % MISSION_PATH)
 		return
-	_mission_rows = (parsed as Dictionary)["layout"]
+	var mission: Dictionary = parsed
+	_mission_rows = mission["layout"]
+	var rules_result: ProgramRules.Result = ProgramRules.from_mission_dict(mission)
+	if not rules_result.is_ok():
+		push_error("M0 spike: mission rules invalid: %s" % ", ".join(rules_result.errors))
+		return
+	_rules = rules_result.rules
 	_demos = [
 		{
-			"title": "Mission 4 reference: 4 x (forward, right, forward, left)",
-			"commands": _commands("FRFLFRFLFRFLFRFL"),
-			"rows": _mission_rows,
+			"title": "Mission 4 reference program: Repeat 4 of (forward, right, forward, left)",
+			"program": _program_dict(mission["reference"]),
 		},
 		{
-			"title": "Bump demo: second forward hits a wall",
-			"commands": _commands("FF"),
-			"rows": _mission_rows,
+			"title": "Bump demo: the second forward hits a wall",
+			"program": _program_dict([
+				{"id": "go_1", "t": "forward"},
+				{"id": "go_2", "t": "forward"},
+			]),
 		},
 		{
 			"title": "Turn demo: 4 right turns then 4 left turns",
-			"commands": _commands("RRRRLLLL"),
-			"rows": _mission_rows,
+			"program": _program_dict(_blocks_from_letters("RRRRLLLL")),
 		},
 	]
 	_driver = SimDriver.new()
@@ -51,24 +59,32 @@ func _ready() -> void:
 	_start_next_demo()
 
 
-func _commands(text: String) -> Array[int]:
-	var out: Array[int] = []
+func _program_dict(blocks: Array) -> Dictionary:
+	return {"schema_version": 1, "mission": _rules.mission_id, "blocks": blocks}
+
+
+func _blocks_from_letters(text: String) -> Array:
+	var types: Dictionary = {"F": "forward", "L": "turn_left", "R": "turn_right"}
+	var blocks: Array = []
 	for i: int in text.length():
-		out.append(SimCommand.from_id({"F": "forward", "L": "turn_left", "R": "turn_right"}[text[i]]))
-	return out
+		blocks.append({"id": "blk_%d" % (i + 1), "t": types[text[i]]})
+	return blocks
 
 
 func _start_next_demo() -> void:
 	_demo_index = (_demo_index + 1) % _demos.size()
 	var demo: Dictionary = _demos[_demo_index]
-	var result: WorldGrid.ParseResult = WorldGrid.parse(demo["rows"])
-	if not result.is_ok():
-		push_error("M0 spike: demo map invalid: %s" % ", ".join(result.errors))
+	var grid_result: WorldGrid.ParseResult = WorldGrid.parse(_mission_rows)
+	var program_result: ProgramParser.ParseResult = ProgramParser.parse(demo["program"])
+	if not grid_result.is_ok() or not program_result.is_ok():
+		push_error("M0 spike: demo data invalid.")
 		return
 	_title = demo["title"]
 	_last_message = ""
-	_driver.configure(result.grid, Heading.EAST)
-	_driver.start(demo["commands"])
+	if not _driver.load_run(grid_result.grid, Heading.EAST, program_result.program, _rules):
+		push_error("M0 spike: program rejected: %s" % ", ".join(_driver.get_runner().get_report().describe_all()))
+		return
+	_driver.start()
 
 
 func _on_run_finished(outcome: int) -> void:
@@ -134,9 +150,13 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var wheels: Vector2 = kernel.get_wheel_speeds()
 	draw_string(font, Vector2(MARGIN, 30.0), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
-	var status: String = "tick %d | command %d/%d | speed %dx | wheels L %.2f R %.2f" % [
-		kernel.get_tick_count(), _driver.get_command_cursor(), _driver.get_command_count(),
-		_driver.get_speed(), wheels.x, wheels.y,
+	var interpreter: ProgramInterpreter = _driver.get_runner().get_interpreter()
+	var loop_text: String = ""
+	if interpreter.get_active_repeat_total() > 0:
+		loop_text = " | loop %d/%d" % [interpreter.get_active_repeat_iteration(), interpreter.get_active_repeat_total()]
+	var status: String = "tick %d | block %s%s | speed %dx | wheels L %.2f R %.2f" % [
+		kernel.get_tick_count(), interpreter.get_current_block_id() if interpreter.get_current_block_id() != "" else "-",
+		loop_text, _driver.get_speed(), wheels.x, wheels.y,
 	]
 	draw_string(font, Vector2(MARGIN, view.y - MARGIN * 0.9), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8dee9"))
 	draw_string(font, Vector2(MARGIN, view.y - MARGIN * 0.35), _last_message if _last_message != "" else "running...", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ebcb8b"))
