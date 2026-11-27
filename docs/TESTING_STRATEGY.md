@@ -1,0 +1,31 @@
+# Testing Strategy
+
+Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, exit code 0 only when all pass).
+
+## Layers
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `tests/unit/` | each class in isolation: headings, kinematics, grid parsing, program model, parser, rules, validator, interpreter |
+| Kernel behaviour | `tests/simulation/test_kernel_*.gd` | motion, collisions, verdicts, cap, pause/resume, reset, bonus, signals, isolation |
+| Pipeline integration | `tests/simulation/test_program_runner.gd`, `test_sim_driver.gd` | interpreter + kernel together: Run, Pause, Step, Reset, invalid programs never reach the kernel, lifecycle |
+| Mission reference | `tests/missions/` | the real mission file through the real pipeline, with the PRD's exact numbers, plus wrong-program variants |
+| Model check | `test_kernel_model_check.gd`, `test_program_model_check.gd` | the production code agrees with `SimOracle`, an independent naive re-implementation, over exhaustive and seeded random corpora |
+| Fuzz / hostile input | `test_program_parser.gd`, `test_program_model_check.gd` | 500 seeded mutated programs, 200,000-block lists, cyclic data: no crash, bounded time, invalid never runs |
+| Mutation check | `tools/mutation_check.py` | the tests above fail when real bugs are injected (see below) |
+
+## Principles
+
+- Every important test asserts a specific expected value, not just "did not crash".
+- Random tests use fixed seeds (the production code uses no randomness at all) and fixed bounds, so failures reproduce.
+- Corpus guards stop vacuous runs: the model checks assert that every verdict, and a variety of rejection reasons, actually occurred.
+- GUT fails a test on unexpected engine errors, so a script error inside production code surfaces as a failure (this caught a real bug, D25).
+- Exactness is checked in 64-bit floats (`get_animation_x/y/theta`); `Vector3` is 32-bit.
+
+## Mutation check
+
+`tools/mutation_check.py` injects 18 known bugs (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
+
+## Not covered yet
+
+UI interaction tests, layout tests at 16:9 / 20:9 / 4:3, on-device lifecycle (real backgrounding), performance on devices, and save/load. These need components that do not exist yet or real hardware.

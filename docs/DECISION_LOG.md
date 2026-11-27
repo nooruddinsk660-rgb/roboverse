@@ -41,3 +41,41 @@ Addendum B1 forbids padding. Component sizes are whatever correctness required; 
 
 **D13. `export_presets.cfg` and keystores are git-ignored.**
 They can contain signing paths and secrets. Release signing is set up in a later milestone.
+
+## M1 (program pipeline)
+
+**D14. An empty program is invalid (`empty_program`).**
+Pressing Run with nothing built gives the child "add a block" guidance instead of a meaningless NOT_AT_GOAL result. The kernel still handles a zero-command run correctly (tested), it just never gets one from a program.
+
+**D15. A Repeat with an empty body is valid, counts as one block, and runs zero primitives.**
+Editing is incremental, so an empty container is a normal intermediate state. It is harmless to execute (bounded by N <= 9).
+
+**D16. Typed `BlockNode` / `Program` objects in memory; strict JSON-compatible dictionaries as the interchange and save format.**
+Typed objects give contracts and safe editing; dictionaries give versioned persistence. The parser is strict: unknown keys are rejected and each known block type has a fixed shape (a Repeat has `n` and `body`, a primitive has neither). This tightening was driven by the fuzz test, which found that a Repeat with no `body` key was silently accepted.
+
+**D17. The interpreter runs a private deep copy of the program.**
+Edits made after loading (or by a bug) cannot change a run in progress. The validator runs on every load.
+
+**D18. The 500-command cap is enforced by the interpreter, with the kernel as backstop.**
+The interpreter fails the run with CAP_EXCEEDED before dispatching command 501 and the runner mirrors that into the kernel via `abort_run`. `SimKernel.fail_invalid_program` was replaced by the more general `abort_run`, restricted to CAP_EXCEEDED and INVALID_PROGRAM. With the 64-block ceiling the cap is only reachable by programs like eight `Repeat 9 [x7]`; real missions (max 12 blocks) cannot reach it.
+
+**D19. Nested Repeat is impossible at the language level (`MAX_DEPTH = 2`); there is no per-mission nesting switch.**
+Mission data that sets `allow_nesting: true` is rejected. The interpreter's frame stack is not recursive, so a future version can lift the limit without rewriting execution.
+
+**D20. Validation reports stable machine codes with block ids; wording for children belongs to the UI.**
+`ProgramIssue.describe()` is for logs and tests only.
+
+**D21. Step = one primitive, then pause. Step is refused after a run ends until Reset.**
+Stepping while a command is in flight finishes that command and stops. A Repeat steps primitive by primitive.
+
+**D22. `ProgramRunner` (pure) sits between the interpreter and the kernel; `SimDriver` is a thin tick adapter.**
+The M0 command-list replay in `SimDriver` was removed. A whole run can execute headless and synchronously, which Prediction Mode will reuse.
+
+**D23. Block id format is validated here; id generation is the editor's responsibility.**
+Ids must never be reused within a session, including after delete and undo.
+
+**D24. Events are typed signals, not event objects.**
+Matches Godot idiom and the PRD's "UI uses these events". Ordering is pinned by exact-log tests.
+
+**D25. Untrusted values are type-checked before any comparison.**
+A hostile-input test found that `"yes" != false` raises a script error in GDScript. Mission and program data are always `typeof`-checked first.

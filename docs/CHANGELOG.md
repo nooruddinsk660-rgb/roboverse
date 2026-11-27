@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added (M1, component 2: programming system core)
+- Program AST: `ProgramSchema`, `BlockNode`, `Program`, with stable string block ids and a documented JSON format.
+- `ProgramParser` (strict, bounded, hostile-input safe), `ProgramValidator` (21 issue codes, all problems reported with block ids), `ProgramRules` (per-mission rules built from mission data), `ProgramMetrics` (the single `all_nodes` counting rule).
+- `ProgramInterpreter`: iterative, no `eval`, typed events, loop counters, pause/reset, 500-command cap.
+- `ProgramRunner`: connects interpreter and kernel; Run, Pause, Resume, Step, Reset; invalid programs never reach the kernel.
+- `SimKernel.abort_run` (replaces `fail_invalid_program`).
+- Mission 4 reference now runs through the real pipeline.
+- Test support: `ProgramText` compact notation, AST expansion in the independent oracle.
+
+### Changed
+- `SimDriver` now wraps `ProgramRunner` (the M0 command-list replay is gone); the spike scene runs real programs.
+- Parser enforces per-type block shape (found by fuzzing).
+
+### Fixed
+- Mixed-type comparison on untrusted mission data raised a script error (`ProgramRules`).
+
 ### Added (M0, component 1: simulation kernel)
 - Pure-GDScript deterministic simulation kernel: `SimKernel`, `WorldGrid`, `RobotState`, `Heading`, `SimCommand`, `SimOutcome`, `ActionRecord`, `DiffDrive`, `SimConst`.
 - `SimDriver`: the single scene-tree adapter (fixed-step ticking, 1x/2x speed, pause on background, never auto-resumes).

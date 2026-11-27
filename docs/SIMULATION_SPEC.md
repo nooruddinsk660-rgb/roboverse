@@ -12,7 +12,7 @@ Source of truth for the behaviour of `scripts/simulation/`. If code and this doc
 | Robot model | `RobotState`, `DiffDrive` | no |
 | Kernel | `SimKernel` | no |
 | Trace | `ActionRecord` | no |
-| Scene adapter | `SimDriver` | yes (the only one) |
+| Scene adapter | `SimDriver` (wraps `ProgramRunner`; see PROGRAMMING_LANGUAGE.md) | yes (the only one) |
 
 The kernel is `RefCounted` and has no access to time, frames, randomness or nodes.
 
@@ -61,7 +61,8 @@ Collected once, on the command that commits Pip onto the bolt's tile (the enteri
 - SUCCESS only from `conclude_program()` with Pip standing on the goal. Passing over the goal and leaving is NOT_AT_GOAL.
 - BUMP when a blocked forward finishes.
 - CAP_EXCEEDED when a command is requested after 500 have started (command 501). 500 are allowed.
-- INVALID_PROGRAM when the kernel receives an unknown command type or `fail_invalid_program()` is called while idle.
+- INVALID_PROGRAM when the kernel receives an unknown command type, or `abort_run(INVALID_PROGRAM)` is called while idle.
+- CAP_EXCEEDED is also set by `abort_run(CAP_EXCEEDED)` when the interpreter reaches the cap first. `abort_run` accepts only these two verdicts; BUMP, SUCCESS and NOT_AT_GOAL are decided by the kernel alone.
 - Once FINISHED or FAILED, the verdict is final: later calls cannot change it.
 
 ## 9. Kernel state machine (`RobotState.ExecState`)
