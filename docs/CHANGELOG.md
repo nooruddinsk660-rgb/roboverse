@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (M1, component 3: block editor model)
+- `ProgramEditor`: tap-to-add with an active destination, drag-add and move with explicit slots, delete, clear, Repeat count and stepper, single selection, bounded snapshot undo/redo, stable never-reused block ids, load/save through the validated parser.
+- UI helper queries: palette state, valid insertion slots, block counter, `can_add` / `can_move` checks.
+- `EditResult`, `InsertionSlot`, `PaletteEntry` value types.
+- Independent `EditorOracle` and a 18,000-operation random model check; 16 more mutants in `tools/mutation_check.py` (34 total).
+
 ### Added (M1, component 2: programming system core)
 - Program AST: `ProgramSchema`, `BlockNode`, `Program`, with stable string block ids and a documented JSON format.
 - `ProgramParser` (strict, bounded, hostile-input safe), `ProgramValidator` (21 issue codes, all problems reported with block ids), `ProgramRules` (per-mission rules built from mission data), `ProgramMetrics` (the single `all_nodes` counting rule).

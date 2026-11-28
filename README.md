@@ -5,8 +5,8 @@ Working title; branding is not locked.
 
 ## Status
 
-Implemented and tested: the **deterministic simulation kernel** (M0) and the **programming system core** (M1, component 2): program AST, parser, validator, interpreter and the runner that connects them to the kernel.
-**Not started:** the block editor UI (tap-to-add, reorder, undo/redo), missions 1/2/3/5, garage, journal, save system, parent area, Pip's Time Lab features, art and audio.
+Implemented and tested: the **deterministic simulation kernel**, the **programming system core** (AST, parser, validator, interpreter, runner) and the **block editor model** (tap-to-add, drag/move, Repeat, delete, clear, undo/redo, stable ids), all without UI.
+**Not started:** the Programming Bench UI, missions 1/2/3/5, garage, journal, save system, parent area, Pip's Time Lab features, art and audio.
 See `docs/reports/` for exactly what is implemented, tested and verified, and what is not.
 
 ## Requirements (pinned)
@@ -33,7 +33,7 @@ Exit code is 0 only if every test passes. Run a single file with `-gselect=test_
 
 ```
 scripts/simulation/   pure-GDScript kernel (no scene-tree dependency) + SimDriver, the only scene-tree adapter
-scripts/programming/  program AST, parser, validator, rules, metrics, interpreter
+scripts/programming/  program AST, parser, validator, rules, metrics, interpreter, editor model
 scripts/core/         ProgramRunner (interpreter + kernel coordinator)
 scenes/spike/         M0 debug scene (placeholder drawing, not product UI)
 data/missions/        mission data (Mission 4 reference map, verbatim from the PRD)

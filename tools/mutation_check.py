@@ -10,6 +10,7 @@ leave a bug injected. It refuses to start if the copy has uncommitted changes.
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 0 6    # mutants 0..5
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 6 12
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 12 18
+  GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 18 24   # ... up to 34
 
 Each mutant runs the full suite (about 10-50 s) with a 55 s hard kill, so run a
 few at a time. A mutant that hangs the suite counts as killed. Any SURVIVED line
@@ -40,6 +41,23 @@ MUTANTS = [
  ("runner: configures kernel before validating", "scripts/core/program_runner.gd", "	if not _interpreter.load_program(program, rules):\n		return false\n	if _kernel.setup(grid, start_heading) != OK:", "	_kernel.setup(grid, start_heading)\n	if not _interpreter.load_program(program, rules):\n		return false\n	if _kernel.setup(grid, start_heading) != OK:"),
  ("runner: step does not pause after command", "scripts/core/program_runner.gd", "	elif _pause_after_command:\n		_pause_after_command = false\n		pause()", "	elif false:\n		pass"),
  ("rules: nested repeat can be enabled", "scripts/programming/program_rules.gd", "if typeof(nesting) != TYPE_BOOL or nesting:", "if typeof(nesting) != TYPE_BOOL:"),
+ # ---- block editor (ProgramEditor) ----
+ ("editor: undo forgets the selection", "scripts/programming/program_editor.gd", "	_selected_id = state.selected_id if _locate(state.selected_id) != null else \"\"", "	_selected_id = \"\""),
+ ("editor: history limit too generous", "scripts/programming/program_editor.gd", "if _undo_stack.size() > HISTORY_LIMIT:", "if _undo_stack.size() > HISTORY_LIMIT + 5:"),
+ ("editor: new edit keeps the redo history", "scripts/programming/program_editor.gd", "	_redo_stack.clear()\n	program_changed.emit(kind, block_id)", "	program_changed.emit(kind, block_id)"),
+ ("editor: block limit off by one", "scripts/programming/program_editor.gd", "if get_block_count() >= _rules.max_blocks:", "if get_block_count() > _rules.max_blocks:"),
+ ("editor: same-list move index not adjusted", "scripts/programming/program_editor.gd", "	if location.parent_id == parent_id and slot > location.index:\n		slot -= 1  # everything after the removed block shifted left by one", "	if false:\n		slot -= 1"),
+ ("editor: a repeat may be moved into a repeat", "scripts/programming/program_editor.gd", "	if node.is_repeat() and parent_id != \"\":\n		return EditResult.refused(EditResult.Reason.NESTED_REPEAT, block_id)", "	if false:\n		return EditResult.refused(EditResult.Reason.NESTED_REPEAT, block_id)"),
+ ("editor: removed ids are handed out again", "scripts/programming/program_editor.gd", "var candidate: String = \"%s%03d\" % [ID_PREFIX, _next_number]", "var candidate: String = \"%s%03d\" % [ID_PREFIX, get_block_count() + 1 + 0 * _next_number]"),
+ ("editor: removing a repeat keeps it as the destination", "scripts/programming/program_editor.gd", "	if _destination_id != \"\" and _find_repeat(_destination_id) == null:\n		_destination_id = \"\"\n	_finish_edit(before, EditKind.REMOVE, block_id)", "	_finish_edit(before, EditKind.REMOVE, block_id)"),
+ ("editor: repeat count range not enforced", "scripts/programming/program_editor.gd", "if count < _rules.repeat_min or count > _rules.repeat_max:", "if false:"),
+ ("editor: clear keeps the selection", "scripts/programming/program_editor.gd", "	_program.blocks.clear()\n	_selected_id = \"\"\n	_destination_id = \"\"", "	_program.blocks.clear()"),
+ ("editor: load keeps undo history", "scripts/programming/program_editor.gd", "	_undo_stack.clear()\n	_redo_stack.clear()\n	_next_number", "	_next_number"),
+ ("editor: dropping a block just after itself counts as a move", "scripts/programming/program_editor.gd", "(slot == location.index or slot == location.index + 1)", "(slot == location.index)"),
+ ("editor: a new repeat is not the destination", "scripts/programming/program_editor.gd", "	if node.is_repeat():\n		_destination_id = node.id", "	if false:\n		_destination_id = node.id"),
+ ("editor: palette ignores the destination", "scripts/programming/program_editor.gd", "var check: EditResult = can_add(block_type, _destination_id, APPEND)", "var check: EditResult = can_add(block_type, \"\", APPEND)"),
+ ("editor: load accepts programs for other missions", "scripts/programming/program_editor.gd", "	if not report.is_valid() and not only_empty:\n		return report", "	if false:\n		return report"),
+ ("editor: get_program exposes the internal program", "scripts/programming/program_editor.gd", "func get_program() -> Program:\n	return _program.duplicate_tree()", "func get_program() -> Program:\n	return _program"),
 ]
 
 def git_dirty():

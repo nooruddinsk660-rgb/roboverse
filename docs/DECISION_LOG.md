@@ -79,3 +79,32 @@ Matches Godot idiom and the PRD's "UI uses these events". Ordering is pinned by 
 
 **D25. Untrusted values are type-checked before any comparison.**
 A hostile-input test found that `"yes" != false` raises a script error in GDScript. Mission and program data are always `typeof`-checked first.
+
+## M1 (block editor model)
+
+**D26. Single selection.**
+The PRD says Delete "removes selected blocks"; v1 has one selected block at a time and Delete removes it. Removing several is repeated Delete (each undoable). Multi-select can be added later without changing the data model. *Confirm if you want multi-select in v1.0.*
+
+**D27. A newly added Repeat becomes the active destination; a newly added block becomes the selected block.**
+PRD: "tap the Repeat slot to select it as the active insertion destination." Tapping the slot still works at any time; auto-selecting a fresh Repeat just means the blocks a child adds next land inside it, which is almost always the intent (Mission 4 needs exactly that). To add after the loop, select the top level again. *Confirm if you would rather the child always select the slot explicitly.*
+
+**D28. Edits are atomic; refused and no-op edits create no undo step; selection changes are not undoable.**
+Undo restores the selection as it was just before the edit being undone.
+
+**D29. Snapshot history, bounded at 50.**
+Programs are at most 64 blocks, so whole-program snapshots are cheap and make "redo restores the exact prior state" trivially true.
+
+**D30. Move index = slot in the list before the move; dropping adjacent to itself is a valid no-op.**
+Matches how a drag indicator is drawn and avoids the off-by-one that "index after removal" invites. Pinned by a table test.
+
+**D31. Refusal order: type, destination, index, limit, nesting (move: block, destination, nesting, index).**
+A full program says "full" for every block, including a Repeat that would also be nested.
+
+**D32. The editor hands out copies of the program, never its internals.**
+The UI cannot corrupt editor state; the runner validates and copies again.
+
+**D33. The id counter is session state, derived on load.**
+Not persisted: after loading, numbering continues above the highest `block_<digits>` id present, so a saved id can never be reissued.
+
+**D34. The stepper refuses at the ends instead of clamping.**
+So the UI can disable the button and say why.
