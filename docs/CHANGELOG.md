@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (M2, component 4: mission system)
+- Mission data model and loader (`MissionDefinition`), mission validator that proves every reference solution through the real interpreter and simulation (`MissionValidator`, `MissionPlay`), and scoring with three independent star bits (`MissionScore`).
+- `Campaign`: worlds, missions in order, strict all-or-nothing loading, navigation queries; `Translations` text table.
+- Original maps and reference solutions for Missions 1, 2, 3 and 5 (Mission 4 unchanged); `data/campaign.json`; English text for all five missions and three worlds; Sensor Garden and Harbour Helpers as honest coming-soon worlds.
+- `docs/MISSION_AUTHORING_GUIDE.md`; test-only `MissionSolver` (BFS) proving par optimality and that loops are required in Missions 4 and 5.
+- 18 more mutants in `tools/mutation_check.py` (52 in total).
+
+### Fixed
+- `Campaign` raised a script error on non-boolean tutorial flags (found by a hostile-input test).
+
 ### Added (M1, component 3: block editor model)
 - `ProgramEditor`: tap-to-add with an active destination, drag-add and move with explicit slots, delete, clear, Repeat count and stepper, single selection, bounded snapshot undo/redo, stable never-reused block ids, load/save through the validated parser.
 - UI helper queries: palette state, valid insertion slots, block counter, `can_add` / `can_move` checks.

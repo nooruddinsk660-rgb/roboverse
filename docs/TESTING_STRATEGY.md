@@ -12,6 +12,8 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 | Mission reference | `tests/missions/test_m4_reference_pipeline.gd` | the real mission file through the real pipeline, with the PRD's exact numbers, plus wrong-program variants |
 | Model check | `test_kernel_model_check.gd`, `test_program_model_check.gd`, `test_program_editor_model_check.gd` | the production code agrees with `SimOracle`, an independent naive re-implementation, over exhaustive and seeded random corpora |
 | Editor to runner | `tests/missions/test_editor_missions.gd` | programs built by taps, stepper, delete and undo run correctly; failures name block ids the editor knows |
+| Mission data | `tests/unit/test_mission_*.gd`, `test_campaign_loading.gd`, `tests/missions/test_campaign_content.gd` | strict parsing, one rejection per validator rule, the PRD's numbers for every mission, Mission 4 pinned to the PRD text, solver-proved design properties, hand-derived wrong-program verdicts, child-facing text limits |
+| Scoring model check | `test_mission_score_model_check.gd` | stars from the real pipeline equal an independent calculation over 1,440 random and near-solution programs |
 | Fuzz / hostile input | `test_program_parser.gd`, `test_program_model_check.gd` | 500 seeded mutated programs, 200,000-block lists, cyclic data: no crash, bounded time, invalid never runs |
 | Mutation check | `tools/mutation_check.py` | the tests above fail when real bugs are injected (see below) |
 
@@ -25,7 +27,7 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 
 ## Mutation check
 
-`tools/mutation_check.py` injects 34 known bugs (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
+`tools/mutation_check.py` injects 52 known bugs (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
 
 ## Not covered yet
 

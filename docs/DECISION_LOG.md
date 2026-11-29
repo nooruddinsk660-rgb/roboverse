@@ -108,3 +108,38 @@ Not persisted: after loading, numbering continues above the highest `block_<digi
 
 **D34. The stepper refuses at the ends instead of clamping.**
 So the UI can disable the button and say why.
+
+## M2 (mission system)
+
+**D35. Gameplay, campaign facts and text are three separate data sets; Mission 4's file is pinned to the PRD.**
+`data/missions/` (puzzle data), `data/campaign.json` (order, concept, tutorial/package flags), `data/translations/en.json` (child text). A test compares the Mission 4 file with the PRD baseline text, so the reference map cannot drift. Keeping text out of gameplay files also matches the PRD's `data/translations/` folder.
+
+**D36. Stars are three independent bits, earned only by a completed mission, and combine across runs. (Please confirm.)**
+GOAL needs the run to end on the goal; PAR and BONUS are only counted for a completed mission (a failed run earns nothing, even if the bolt was collected or the program was short). The PRD says "replaying must never decrease previously earned stars" and "store the best result"; I read that as each star being permanent, so a par star earned on one try and the bolt on another give three stars. The alternative (keep only the best single run) would make that child stay on two. `MissionScore.merge` is a plain bitwise OR, so switching is a one-line change.
+
+**D37. The four new maps and their reference solutions.**
+M1 a short enclosed corridor (3 forwards; a 4th bumps). M2 a small stair with a decoy dead end at the sign (forward, right, forward, left, forward). M3 a single-width zig-zag corridor with no shortcuts (9 commands, left and right turns). M5 an 11 x 6 maze with two dead-end branches whose shortest loop-free solution is 13 commands against a limit of 12, so Repeat is required; its reference is `Repeat 4 [F], Right, Repeat 3 [F], Left, Repeat 4 [F]` (8 blocks). All are proved by running the references through the real pipeline; the solver proves par is optimal for M1 to M3.
+
+**D38. Mission 5 allows all four blocks.**
+The PRD lists no blocks for it. It teaches "integrated movement, planning, debugging, efficient programming", which needs turns and Repeat.
+
+**D39. The bonus bolt is on the route in every mission.**
+Three stars never require a detour. A detour-for-the-bolt mission can be authored later; the scorer and validator already support a bolt off the route.
+
+**D40. The reference may be shorter than par, never longer.**
+A shorter reference only means a loose par. The shipped missions all sit exactly at par.
+
+**D41. Every mission teaches exactly one of five concepts (motors, direction, sequence, loops, delivery).**
+They match the journal cards; the campaign loader enforces one concept per mission.
+
+**D42. Campaign loading is all-or-nothing and reports every problem.**
+No partial campaign is ever returned. The mission validator (including the real run of each reference) executes at load time; it costs milliseconds.
+
+**D43. Hints and failure sentences are not in this component.**
+Their text and structure belong to the hint component (a conceptual nudge, a highlighted next action, a pulse after three failed runs), so authoring them now would risk rework.
+
+**D44. Untrusted-value comparisons audited after a third occurrence.**
+`data.get("flag") == true` raised on non-bool data (the same class as D25). Fixed in `Campaign`, and every production comparison involving values read from data was reviewed; each is now guarded by a `typeof` check or compares an already-typed field.
+
+**D45. The solver is test tooling, not shipped.**
+`MissionSolver` answers authoring questions (optimal length, is a loop required); the game never needs it, so it lives in `tests/support/`.

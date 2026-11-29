@@ -10,7 +10,7 @@ leave a bug injected. It refuses to start if the copy has uncommitted changes.
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 0 6    # mutants 0..5
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 6 12
   GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 12 18
-  GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 18 24   # ... up to 34
+  GODOT=/path/to/godot python3 tools/mutation_check.py /tmp/rv_mut 18 24   # ... and so on up to 52
 
 Each mutant runs the full suite (about 10-50 s) with a 55 s hard kill, so run a
 few at a time. A mutant that hangs the suite counts as killed. Any SURVIVED line
@@ -58,6 +58,25 @@ MUTANTS = [
  ("editor: palette ignores the destination", "scripts/programming/program_editor.gd", "var check: EditResult = can_add(block_type, _destination_id, APPEND)", "var check: EditResult = can_add(block_type, \"\", APPEND)"),
  ("editor: load accepts programs for other missions", "scripts/programming/program_editor.gd", "	if not report.is_valid() and not only_empty:\n		return report", "	if false:\n		return report"),
  ("editor: get_program exposes the internal program", "scripts/programming/program_editor.gd", "func get_program() -> Program:\n	return _program.duplicate_tree()", "func get_program() -> Program:\n	return _program"),
+ # ---- mission system ----
+ ("score: par boundary exclusive", "scripts/mission/mission_score.gd", "return par > 0 and block_count <= par", "return par > 0 and block_count < par"),
+ ("score: stars earned without completing", "scripts/mission/mission_score.gd", "	if not is_complete():\n		return 0\n	var mask: int = STAR_GOAL", "	if false:\n		return 0\n	var mask: int = STAR_GOAL"),
+ ("score: replay keeps only stars earned both times", "scripts/mission/mission_score.gd", "return (old_mask | new_mask) & ALL_STARS", "return (old_mask & new_mask) & ALL_STARS"),
+ ("score: bonus star never awarded", "scripts/mission/mission_score.gd", "	if bonus_collected:\n		mask |= STAR_BONUS", "	if false:\n		mask |= STAR_BONUS"),
+ ("play: start heading ignored", "scripts/mission/mission_play.gd", "runner.load_run(mission.grid, mission.start_heading, program, mission.rules)", "runner.load_run(mission.grid, Heading.EAST, program, mission.rules)"),
+ ("play: block count not measured", "scripts/mission/mission_play.gd", "score.block_count = ProgramMetrics.count_blocks(program.blocks)", "score.block_count = 0"),
+ ("mission validator: unreachable goal not reported", "scripts/mission/mission_validator.gd", "if not mission.grid.is_goal_reachable():", "if false:"),
+ ("mission validator: reference may skip the bolt", "scripts/mission/mission_validator.gd", "	elif not score.bonus_collected:", "	elif false:"),
+ ("mission validator: reference may exceed par", "scripts/mission/mission_validator.gd", "	if score.block_count > mission.par_blocks:", "	if false:"),
+ ("mission validator: invalid reference gets run anyway", "scripts/mission/mission_validator.gd", "	if not reference_report.is_valid():", "	if false:"),
+ ("mission validator: par above the limit ignored", "scripts/mission/mission_validator.gd", "if mission.par_blocks > mission.max_blocks():", "if false:"),
+ ("campaign: identical maps allowed", "scripts/mission/campaign.gd", "	if seen_layouts.has(layout_key):", "	if false:"),
+ ("campaign: one concept taught twice allowed", "scripts/mission/campaign.gd", "	elif seen_concepts.has(concept):", "	elif false:"),
+ ("campaign: next mission off by one", "scripts/mission/campaign.gd", "return world.mission_ids[index + 1] if index + 1 < world.mission_ids.size() else \"\"", "return world.mission_ids[index] if index + 1 < world.mission_ids.size() else \"\""),
+ ("campaign: coming-soon worlds may hold missions", "scripts/mission/campaign.gd", "	if world.status == STATUS_COMING_SOON and not (entries as Array).is_empty():", "	if false:"),
+ ("mission file: bonus policy unchecked", "scripts/mission/mission_definition.gd", "if typeof(policy) != TYPE_STRING or policy != BONUS_POLICY_COLLECT_ON_ENTRY:", "if false:"),
+ ("mission file: reference stamped with the wrong mission", "scripts/mission/mission_definition.gd", "ProgramSchema.KEY_MISSION: mission.id,", "ProgramSchema.KEY_MISSION: \"other\","),
+ ("translations: non-text values accepted", "scripts/mission/translations.gd", "		elif typeof(value) != TYPE_STRING:", "		elif false:"),
 ]
 
 def git_dirty():
