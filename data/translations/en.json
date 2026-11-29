@@ -1,0 +1,47 @@
+{
+  "ui.coming_soon": "Coming soon!",
+
+  "world.w1_workshop_yard.name": "Workshop Yard",
+  "world.w2_sensor_garden.name": "Sensor Garden",
+  "world.w3_harbour_helpers.name": "Harbour Helpers",
+
+  "mission.w1_m1_wake_up_pip.name": "Wake Up, Pip",
+  "mission.w1_m1_wake_up_pip.story_1": "Pip is fast asleep in the workshop.",
+  "mission.w1_m1_wake_up_pip.story_2": "Build Pip, then teach it to roll!",
+  "mission.w1_m1_wake_up_pip.task": "Make Pip drive forward 3 tiles.",
+  "mission.w1_m1_wake_up_pip.target": "Reach the green flag.",
+  "mission.w1_m1_wake_up_pip.concept": "Motors",
+  "mission.w1_m1_wake_up_pip.reflection": "Motors turn the wheels and help Pip move.",
+
+  "mission.w1_m2_turn_at_the_sign.name": "Turn at the Sign",
+  "mission.w1_m2_turn_at_the_sign.story_1": "A sign points the way across the yard.",
+  "mission.w1_m2_turn_at_the_sign.story_2": "Pip must turn right, then left, to follow it.",
+  "mission.w1_m2_turn_at_the_sign.task": "Use turns to guide Pip to the flag.",
+  "mission.w1_m2_turn_at_the_sign.target": "Reach the green flag.",
+  "mission.w1_m2_turn_at_the_sign.concept": "Direction",
+  "mission.w1_m2_turn_at_the_sign.reflection": "Left and right depend on which way Pip is facing.",
+
+  "mission.w1_m3_follow_the_route.name": "Follow the Route",
+  "mission.w1_m3_follow_the_route.story_1": "The yard path twists and turns.",
+  "mission.w1_m3_follow_the_route.story_2": "Plan every step before Pip rolls.",
+  "mission.w1_m3_follow_the_route.task": "Follow the zig-zag path to the flag.",
+  "mission.w1_m3_follow_the_route.target": "Reach the green flag.",
+  "mission.w1_m3_follow_the_route.concept": "Sequences",
+  "mission.w1_m3_follow_the_route.reflection": "A sequence is steps done in order, and the order matters.",
+
+  "mission.w1_m4_repeat_the_steps.name": "Repeat the Steps",
+  "mission.w1_m4_repeat_the_steps.story_1": "These stairs go on and on.",
+  "mission.w1_m4_repeat_the_steps.story_2": "Teach Pip a pattern, then repeat it!",
+  "mission.w1_m4_repeat_the_steps.task": "Use Repeat to climb the stairs.",
+  "mission.w1_m4_repeat_the_steps.target": "Reach the green flag.",
+  "mission.w1_m4_repeat_the_steps.concept": "Loops",
+  "mission.w1_m4_repeat_the_steps.reflection": "A loop repeats steps so you don't write them again.",
+
+  "mission.w1_m5_workshop_delivery.name": "Workshop Delivery",
+  "mission.w1_m5_workshop_delivery.story_1": "A package needs to get across the workshop.",
+  "mission.w1_m5_workshop_delivery.story_2": "Pip carries it around the walls.",
+  "mission.w1_m5_workshop_delivery.task": "Deliver the package to the delivery bay.",
+  "mission.w1_m5_workshop_delivery.target": "Reach the delivery bay.",
+  "mission.w1_m5_workshop_delivery.concept": "Delivery",
+  "mission.w1_m5_workshop_delivery.reflection": "Good robots plan a route, test it, and fix mistakes."
+}

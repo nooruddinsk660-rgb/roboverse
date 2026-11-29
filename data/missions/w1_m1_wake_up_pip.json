@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "w1_m1_wake_up_pip",
+  "world": 1,
+  "layout": [
+    "######",
+    "#S*.G#",
+    "######"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward"
+  ],
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 6,
+  "par_blocks": 3,
+  "reference": [
+    { "id": "reference_forward_1", "t": "forward" },
+    { "id": "reference_forward_2", "t": "forward" },
+    { "id": "reference_forward_3", "t": "forward" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "w1_m3_follow_the_route",
+  "world": 1,
+  "layout": [
+    "######",
+    "#S.###",
+    "##.#G#",
+    "##.*.#",
+    "######"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right"
+  ],
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 12,
+  "par_blocks": 9,
+  "reference": [
+    { "id": "reference_forward_1", "t": "forward" },
+    { "id": "reference_right", "t": "turn_right" },
+    { "id": "reference_forward_2", "t": "forward" },
+    { "id": "reference_forward_3", "t": "forward" },
+    { "id": "reference_left_1", "t": "turn_left" },
+    { "id": "reference_forward_4", "t": "forward" },
+    { "id": "reference_forward_5", "t": "forward" },
+    { "id": "reference_left_2", "t": "turn_left" },
+    { "id": "reference_forward_6", "t": "forward" }
+  ]
+}

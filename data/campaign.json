@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "worlds": [
+    {
+      "id": "w1_workshop_yard",
+      "number": 1,
+      "status": "playable",
+      "missions": [
+        { "id": "w1_m1_wake_up_pip", "concept": "motors", "guided_tutorial": true },
+        { "id": "w1_m2_turn_at_the_sign", "concept": "direction" },
+        { "id": "w1_m3_follow_the_route", "concept": "sequence" },
+        { "id": "w1_m4_repeat_the_steps", "concept": "loops" },
+        { "id": "w1_m5_workshop_delivery", "concept": "delivery", "package_attached": true }
+      ]
+    },
+    {
+      "id": "w2_sensor_garden",
+      "number": 2,
+      "status": "coming_soon",
+      "missions": []
+    },
+    {
+      "id": "w3_harbour_helpers",
+      "number": 3,
+      "status": "coming_soon",
+      "missions": []
+    }
+  ]
+}

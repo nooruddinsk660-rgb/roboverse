@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "w1_m5_workshop_delivery",
+  "world": 1,
+  "layout": [
+    "###########",
+    "#S....#####",
+    "###.#.#.###",
+    "###.#*#.###",
+    "#####....G#",
+    "###########"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right",
+    "repeat"
+  ],
+  "repeat": {
+    "min": 2,
+    "max": 9,
+    "allow_nesting": false
+  },
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 12,
+  "par_blocks": 8,
+  "reference": [
+    { "id": "reference_repeat_1", "t": "repeat", "n": 4, "body": [
+      { "id": "reference_forward_1", "t": "forward" }
+    ]},
+    { "id": "reference_right", "t": "turn_right" },
+    { "id": "reference_repeat_2", "t": "repeat", "n": 3, "body": [
+      { "id": "reference_forward_2", "t": "forward" }
+    ]},
+    { "id": "reference_left", "t": "turn_left" },
+    { "id": "reference_repeat_3", "t": "repeat", "n": 4, "body": [
+      { "id": "reference_forward_3", "t": "forward" }
+    ]}
+  ]
+}
