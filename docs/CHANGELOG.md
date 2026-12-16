@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Handoff note
+- Component 5 (hints and failure feedback) was implemented and tested, then lost in a sandbox reset before it was committed or delivered. It is NOT in this repository. `docs/COMPONENT_5_SPEC.md` preserves the complete design, behaviour, wording and test properties so it can be rebuilt.
+- `docs/NEXT_CHAT_MASTER_PROMPT.md` is the master prompt for continuing in a new chat, including the decision to move to a 3D-rendered presentation (the deterministic simulation is unchanged).
+
 ### Added (M2, component 4: mission system)
 - Mission data model and loader (`MissionDefinition`), mission validator that proves every reference solution through the real interpreter and simulation (`MissionValidator`, `MissionPlay`), and scoring with three independent star bits (`MissionScore`).
 - `Campaign`: worlds, missions in order, strict all-or-nothing loading, navigation queries; `Translations` text table.

@@ -40,7 +40,7 @@ scenes/spike/         M0 debug scene (placeholder drawing, not product UI)
 data/missions/        the five missions (Mission 4 is the PRD baseline, verbatim)
 data/campaign.json    worlds and mission order; data/translations/ child-facing text
 tests/                unit/, simulation/, missions/, support/ (fixtures + independent oracle)
-docs/                 SIMULATION_SPEC.md, PROGRAMMING_LANGUAGE.md, MISSION_AUTHORING_GUIDE.md, TESTING_STRATEGY.md, DECISION_LOG.md, CHANGELOG.md, reports/
+docs/                 NEXT_CHAT_MASTER_PROMPT.md (start here for the next phase), COMPONENT_5_SPEC.md (hints, to be rebuilt), SIMULATION_SPEC.md, PROGRAMMING_LANGUAGE.md, MISSION_AUTHORING_GUIDE.md, TESTING_STRATEGY.md, DECISION_LOG.md, CHANGELOG.md, reports/
 ```
 
 Android export is **not set up yet** (needs the Android SDK, export templates and a keystore; see the report).
