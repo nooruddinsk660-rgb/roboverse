@@ -206,8 +206,8 @@ func test_the_bonus_bolt_is_on_the_route_in_every_mission() -> void:
 	# Collecting the bolt costs nothing extra, so three stars never need a detour.
 	for id: String in ORDER:
 		var mission: MissionDefinition = _mission(id)
-		var without: int = MissionSolver.shortest_length(mission.grid, mission.start_heading, false)
-		var with_bolt: int = MissionSolver.shortest_length(mission.grid, mission.start_heading, true)
+		var without: int = RouteFinder.shortest_length(mission.grid, mission.start_heading, false)
+		var with_bolt: int = RouteFinder.shortest_length(mission.grid, mission.start_heading, true)
 		assert_gt(without, 0, id)
 		assert_eq(with_bolt, without, id)
 
@@ -218,7 +218,7 @@ func test_missions_one_to_three_are_solvable_in_exactly_par_without_loops() -> v
 	var expected: Dictionary = {M1: 3, M2: 5, M3: 9}
 	for id: String in expected:
 		var mission: MissionDefinition = _mission(id)
-		var shortest: int = MissionSolver.shortest_length(mission.grid, mission.start_heading, true)
+		var shortest: int = RouteFinder.shortest_length(mission.grid, mission.start_heading, true)
 		assert_eq(shortest, expected[id], "%s: the shortest possible program" % id)
 		assert_eq(shortest, mission.par_blocks, "%s: par is the true optimum, so the par star rewards an efficient route" % id)
 		assert_lte(shortest, mission.max_blocks(), "%s is solvable inside its block limit" % id)
@@ -229,21 +229,21 @@ func test_missions_four_and_five_cannot_be_solved_flat_within_the_limit() -> voi
 	var expected: Dictionary = {M4: 15, M5: 13}
 	for id: String in expected:
 		var mission: MissionDefinition = _mission(id)
-		var flat: int = MissionSolver.shortest_length(mission.grid, mission.start_heading, true)
+		var flat: int = RouteFinder.shortest_length(mission.grid, mission.start_heading, true)
 		assert_eq(flat, expected[id], "%s: shortest flat program" % id)
 		assert_gt(flat, mission.max_blocks(), "%s: it does not fit the block limit, so a loop is required" % id)
 
 
 func test_mission_two_needs_both_turn_directions() -> void:
 	var mission: MissionDefinition = _mission(M2)
-	var path: Array[int] = MissionSolver.shortest(mission.grid, mission.start_heading, true)
+	var path: Array[int] = RouteFinder.shortest(mission.grid, mission.start_heading, true)
 	assert_true(path.has(SimCommand.Type.TURN_LEFT), "a left turn is required")
 	assert_true(path.has(SimCommand.Type.TURN_RIGHT), "and a right turn")
 
 
 func test_mission_three_has_a_real_zig_zag() -> void:
 	var mission: MissionDefinition = _mission(M3)
-	var path: Array[int] = MissionSolver.shortest(mission.grid, mission.start_heading, true)
+	var path: Array[int] = RouteFinder.shortest(mission.grid, mission.start_heading, true)
 	var turns: int = 0
 	for command: int in path:
 		if command != SimCommand.Type.FORWARD:
@@ -436,8 +436,11 @@ func test_text_is_short_enough_for_a_child() -> void:
 
 func test_text_is_plain_and_finished() -> void:
 	var table: Translations = _translations()
+	# Check the text as the child sees it: placeholders replaced by typical short values.
+	var sample: Dictionary = {"instruction": 12, "block": "Move Forward", "pass": 5, "total": 9,
+			"suggested": "Turn Right", "par": 10, "min": 2, "max": 9, "limit": 64}
 	for key: Variant in table.keys():
-		var text: String = table.text(key)
+		var text: String = table.format(key, sample)
 		for banned: String in ["todo", "tbd", "lorem", "xxx", "placeholder", "fixme"]:
 			assert_false(text.to_lower().contains(banned), "%s contains '%s'" % [key, banned])
 		for word: String in text.split(" ", false):

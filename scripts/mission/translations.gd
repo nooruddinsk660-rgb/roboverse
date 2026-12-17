@@ -80,3 +80,59 @@ func mission_text(mission_id: String, field: String) -> String:
 
 func keys() -> Array:
 	return _entries.keys()
+
+
+## The text for a key with every {name} replaced from `params`. A placeholder
+## with no matching parameter is LEFT VISIBLE (so tests can catch a missing
+## parameter); a missing key gives an empty string. Replacement is a single
+## pass, so a parameter value that itself contains braces is never re-expanded.
+func format(key: String, params: Dictionary = {}) -> String:
+	if not _entries.has(key):
+		return ""
+	var source: String = _entries[key]
+	var out: String = ""
+	var i: int = 0
+	while i < source.length():
+		var c: String = source[i]
+		if c == "{":
+			var close: int = source.find("}", i + 1)
+			if close > i + 1:
+				var name: String = source.substr(i + 1, close - i - 1)
+				if _is_placeholder_name(name):
+					if params.has(name):
+						out += str(params[name])
+					else:
+						out += "{" + name + "}"
+					i = close + 1
+					continue
+		out += c
+		i += 1
+	return out
+
+
+## The placeholder names used in a text, in order of first appearance, each once.
+static func placeholders_in(text: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	var i: int = 0
+	while i < text.length():
+		if text[i] == "{":
+			var close: int = text.find("}", i + 1)
+			if close > i + 1:
+				var name: String = text.substr(i + 1, close - i - 1)
+				if _is_placeholder_name(name):
+					if not found.has(name):
+						found.append(name)
+					i = close + 1
+					continue
+		i += 1
+	return found
+
+
+static func _is_placeholder_name(name: String) -> bool:
+	if name.is_empty():
+		return false
+	for k: int in name.length():
+		var c: String = name[k]
+		if not ((c >= "a" and c <= "z") or c == "_"):
+			return false
+	return true

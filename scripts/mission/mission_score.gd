@@ -35,6 +35,27 @@ var rejected: bool = false
 ## Why it was refused, when `rejected`.
 var report: ValidationReport = null
 
+# Extra facts about HOW a run went. They feed hints and failure feedback and
+# never affect the stars. All are filled by MissionPlay.score_run from the
+# kernel's records and the interpreter; they keep their defaults when they do
+# not apply (a run that did not bump has no failing block, for example).
+## Block that caused a BUMP or CAP_EXCEEDED. Empty otherwise.
+var failing_block_id: String = ""
+## Why a BUMP happened (ActionRecord.BumpReason). NONE for other outcomes.
+var failure_reason: int = ActionRecord.BumpReason.NONE
+## The tile the bumping Forward tried to enter.
+var attempted_position: Vector2i = SimConst.NO_TILE
+## Where Pip stood, and which way it faced, just BEFORE the bumping command.
+var last_safe_position: Vector2i = SimConst.NO_TILE
+var last_safe_heading: int = -1
+## Pass (1-based) and total of the Repeat the bump happened in; 0 outside a loop.
+var repeat_pass: int = 0
+var repeat_total: int = 0
+## Some command ended with Pip standing on the goal tile.
+var passed_goal: bool = false
+## The block of the LAST command that moved Pip off the goal tile, or empty.
+var left_goal_block_id: String = ""
+
 
 ## Pip ended on the goal: the mission is complete.
 func is_complete() -> bool:

@@ -59,3 +59,25 @@ func find_block(block_id: String) -> BlockNode:
 		for i: int in range(node.body.size() - 1, -1, -1):
 			stack.append(node.body[i])
 	return null
+
+
+## The number a child sees for this block, counting top to bottom: 1 for the
+## first block, and so on. A Repeat counts as ONE instruction and the blocks inside
+## it follow it, so "instruction 2" is whatever sits second in reading order.
+## Returns 0 for an unknown (or empty) id. When ids repeat, the first match wins.
+## The walk is bounded, so a corrupt tree cannot make it loop.
+func display_number(block_id: String) -> int:
+	if block_id.is_empty():
+		return 0
+	var stack: Array[BlockNode] = []
+	for i: int in range(blocks.size() - 1, -1, -1):
+		stack.append(blocks[i])
+	var visited: int = 0
+	while not stack.is_empty() and visited < ProgramSchema.MAX_TREE_NODES:
+		var node: BlockNode = stack.pop_back()
+		visited += 1
+		if node.id == block_id:
+			return visited
+		for i: int in range(node.body.size() - 1, -1, -1):
+			stack.append(node.body[i])
+	return 0
