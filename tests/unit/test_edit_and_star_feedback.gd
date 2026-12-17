@@ -21,6 +21,11 @@ func test_a_successful_edit_has_no_message() -> void:
 	assert_eq(EditFeedback.render(EditResult.success(false), _m1.rules, _text), "")
 
 
+func test_a_successful_edit_gets_no_message_even_if_the_table_has_one() -> void:
+	var odd: Translations = Translations.from_dict({"edit.none": "Something to say!"}).table
+	assert_eq(EditFeedback.render(EditResult.success(true), _m1.rules, odd), "")
+
+
 func test_a_missing_result_or_table_gives_nothing() -> void:
 	assert_eq(EditFeedback.render(null, _m1.rules, _text), "")
 	assert_eq(EditFeedback.render(EditResult.refused(EditResult.Reason.LIMIT_REACHED), _m1.rules, null), "")

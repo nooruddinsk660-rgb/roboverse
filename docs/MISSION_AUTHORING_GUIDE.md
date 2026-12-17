@@ -73,7 +73,7 @@ GOAL, PAR (program has at most `par_blocks` blocks), BONUS (the bolt was collect
 
 ## 7. Tools
 
-- `tests/support/mission_solver.gd`: finds the shortest loop-free command sequence by breadth-first search (optionally forcing the bolt). Use it to choose par and to prove a loop is needed.
+- `scripts/mission/route_finder.gd` (`RouteFinder`): finds the shortest loop-free command sequence by breadth-first search (optionally forcing the bolt), from the map start or from any state. Use it to choose par and to prove a loop is needed. The hint system uses it too.
 - `tools/mutation_check.py`: optional, injects known bugs to confirm the tests notice them (run on a copy of the repo).
 
 ## 8. Not here yet

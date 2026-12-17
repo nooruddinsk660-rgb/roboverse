@@ -2,9 +2,22 @@
 
 ## Unreleased
 
+### Added (M2, component 5: hints and failure feedback; logic only)
+- `RouteFinder` (promoted from the test-only solver): shortest routes from any state, `next_command` for hints.
+- `HintAdvisor`, `Hint`, `HintAction`, `HintTracker`: two-level hints (text nudge, then one highlighted action), the three-failed-runs pulse, hints that never cost stars.
+- `RunFeedback`, `FeedbackMessage`, `EditFeedback`, `StarSummary`: what happened, which instruction did it, what to try; kind sentences for refused edits; the three star goals.
+- `MissionPlay.score_run` is the single scoring path for live and headless runs; `MissionScore` records the failing block, last safe tile, loop pass and goal passes.
+- `Program.display_number`, `Translations.format` and `Translations.placeholders_in`.
+- 84 child-facing texts in `data/translations/en.json` (hints, feedback, edit refusals, star goals, block names).
+- `docs/ROADMAP.md`, decisions D46 to D57, `docs/reports/M2_HINTS_AND_FEEDBACK.md`.
+- 206 more tests (872 in total) and 66 more mutants (118 in total).
+
+### Changed
+- `tests/support/mission_solver.gd` moved to `scripts/mission/route_finder.gd` (`RouteFinder`); `tests/unit/test_mission_solver.gd` is now `test_route_finder.gd`.
+- The long-word language test now checks text with placeholders filled in.
+
 ### Handoff note
-- Component 5 (hints and failure feedback) was implemented and tested, then lost in a sandbox reset before it was committed or delivered. It is NOT in this repository. `docs/COMPONENT_5_SPEC.md` preserves the complete design, behaviour, wording and test properties so it can be rebuilt.
-- `docs/NEXT_CHAT_MASTER_PROMPT.md` is the master prompt for continuing in a new chat, including the decision to move to a 3D-rendered presentation (the deterministic simulation is unchanged).
+- `docs/NEXT_CHAT_MASTER_PROMPT.md` is the master prompt for continuing in a new chat, including the decision to move to a 3D-rendered presentation (the deterministic simulation is unchanged). Its Phase 0 item "rebuild component 5" is now done.
 
 ### Added (M2, component 4: mission system)
 - Mission data model and loader (`MissionDefinition`), mission validator that proves every reference solution through the real interpreter and simulation (`MissionValidator`, `MissionPlay`), and scoring with three independent star bits (`MissionScore`).

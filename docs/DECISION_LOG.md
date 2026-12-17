@@ -143,3 +143,43 @@ Their text and structure belong to the hint component (a conceptual nudge, a hig
 
 **D45. The solver is test tooling, not shipped.**
 `MissionSolver` answers authoring questions (optimal length, is a loop required); the game never needs it, so it lives in `tests/support/`.
+
+## Component 5: hints and failure feedback (2026-12-16)
+
+**D46. Level 1 hints are text only.**
+A conceptual nudge never highlights anything. Only level 2 may carry an action, and an action points at one program block and/or one palette block, so a hint can never hand over a whole solution.
+
+**D47. A new run restarts the hint ladder.**
+After every finished run the next request is level 1 again. A run is new information, so the earlier, stronger hint no longer describes the situation.
+
+**D48. Asking for a hint stops the pulse.**
+The pulse starts after three failed runs the child did not ask about; asking resets that count, so three MORE failed runs are needed. The pulse flag is the only thing the hint system does by itself.
+
+**D49. A refused program is not a failed run.**
+Programs the mission refuses (empty, too long, a block it does not allow) never ran, so they do not count toward the pulse and are not remembered as the "last attempt". They get their own kind sentence instead.
+
+**D50. TRY_REPEAT overrides the route-specific hints.**
+When a mission allows Repeat, the program has none, and the run failed, the hint is the loop nudge, because the loop is the concept the mission teaches. The route hints (bumped, stopped short, ...) appear once a Repeat is in the program.
+
+**D51. `RouteFinder` is production code (supersedes D45).**
+Hints need "what should Pip do next from HERE", so the breadth-first search moved from `tests/support/mission_solver.gd` to `scripts/mission/route_finder.gd` and gained an any-state query (`find`, `next_command`). It still shares no code with the interpreter or the kernel, and tests prove its routes succeed on the real kernel.
+
+**D52. `MissionPlay.score_run` is the single scoring path.**
+The live game scores the runner the child just watched; headless evaluation scores a runner it drove itself. Both call `score_run`, so on-screen results and test results cannot drift apart. A runner that is missing, not loaded or still running gives outcome NONE, no stars and no facts.
+
+**D53. Failure messages avoid discouraging vocabulary, by test.**
+Child-facing sentences are at most two per text, 80 characters per sentence, 12 letters per word, and never use words such as "wrong", "fail", "error" or "invalid". Placeholders are filled by the game; a missing value stays visible so tests catch it. Hints never cost stars (nothing in scoring reads hint state).
+
+**D54. Run feedback is facts first, words second.**
+`RunFeedback.describe` produces a plain `FeedbackMessage` (kind, instruction number, highlight id, suggested block) from the score; `RunFeedback.render` turns it into three lines using the text table. Tests check the facts against an independent plain replay and the words against the language rules.
+
+## 3D direction and phone target (2026-12-16)
+
+**D55. The game is presented in 3D; the simulation is unchanged.**
+The deterministic grid kernel, interpreter, missions, scoring and hints stay exactly as they are. 3D is a presentation layer that reads the kernel's records; it never decides outcomes and uses no 3D physics.
+
+**D56. Reference device: Moto g45 5G, Android 15.**
+Published specs: Snapdragon 6s Gen 3, Adreno 619, 4 or 8 GB RAM, 720 x 1600 at up to 120 Hz. It is treated as the LOW-END reference. Frame rate is capped at 60 FPS. Performance budgets are hypotheses until a benchmark scene runs on the phone.
+
+**D57. Open decisions D26, D27 and D36 keep their defaults; haptics stay off.**
+Single block selection (D26), a newly added block or Repeat becomes active and selected (D27), and stars combine across replays (D36) are confirmed by the owner. The app requests no VIBRATE permission.

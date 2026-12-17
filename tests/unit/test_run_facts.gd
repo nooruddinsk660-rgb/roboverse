@@ -196,6 +196,27 @@ func test_a_run_that_is_still_going_has_no_verdict_and_no_stars() -> void:
 	assert_eq(score.earned_mask(), 0)
 
 
+func test_a_run_that_is_halfway_carries_no_facts_either() -> void:
+	# Partial progress must not leak out as if it were a result.
+	var program: Program = MF.program_for(_m1, "FFF")
+	var runner := ProgramRunner.new()
+	runner.load_run(_m1.grid, _m1.start_heading, program, _m1.rules)
+	runner.start()
+	var guard: int = 0
+	while runner.is_active() and runner.get_kernel().get_commands_started() < 2 and guard < 100000:
+		runner.tick()
+		guard += 1
+	assert_true(runner.is_active(), "the run is still going")
+	assert_gt(runner.get_kernel().get_commands_started(), 1, "and has made progress")
+	var score: MissionScore = MissionPlay.score_run(_m1, program, runner)
+	assert_eq(score.primitive_count, 0)
+	assert_eq(score.ticks, 0)
+	assert_eq(score.final_position, SimConst.NO_TILE)
+	assert_false(score.bonus_collected)
+	assert_false(score.passed_goal)
+	assert_eq(score.block_count, 3, "what is known before the run is still reported")
+
+
 func test_a_loaded_run_that_never_started_has_no_verdict() -> void:
 	var program: Program = MF.program_for(_m1, "FFF")
 	var runner := ProgramRunner.new()

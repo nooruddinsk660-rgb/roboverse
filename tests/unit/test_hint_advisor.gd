@@ -116,6 +116,15 @@ func test_a_refused_run_is_not_trusted() -> void:
 	assert_eq(HintAdvisor.advise(_m2, program, refused, program, 2).situation, Hint.Situation.NOT_RUN_YET)
 
 
+func test_a_refused_run_is_not_trusted_even_where_a_loop_could_help() -> void:
+	# Mission 4 teaches Repeat; a refused flat program is still just "not run yet".
+	var program: Program = MF.program_for(_m4, "FFF")
+	var refused: MissionScore = MissionPlay.score_rejected(_m4, program, ValidationReport.new())
+	var hint: Hint = HintAdvisor.advise(_m4, program, refused, program, 2)
+	assert_eq(hint.situation, Hint.Situation.NOT_RUN_YET)
+	assert_eq(hint.action.type, HintAction.Type.RUN_BUTTON)
+
+
 func test_a_run_without_a_verdict_is_not_trusted() -> void:
 	var program: Program = MF.program_for(_m2, "FF")
 	assert_eq(HintAdvisor.advise(_m2, program, MissionScore.new(), program, 2).situation, Hint.Situation.NOT_RUN_YET)

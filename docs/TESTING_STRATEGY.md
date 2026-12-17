@@ -14,6 +14,9 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 | Editor to runner | `tests/missions/test_editor_missions.gd` | programs built by taps, stepper, delete and undo run correctly; failures name block ids the editor knows |
 | Mission data | `tests/unit/test_mission_*.gd`, `test_campaign_loading.gd`, `tests/missions/test_campaign_content.gd` | strict parsing, one rejection per validator rule, the PRD's numbers for every mission, Mission 4 pinned to the PRD text, solver-proved design properties, hand-derived wrong-program verdicts, child-facing text limits |
 | Scoring model check | `test_mission_score_model_check.gd` | stars from the real pipeline equal an independent calculation over 1,440 random and near-solution programs |
+| Feedback and hints | `test_run_facts.gd`, `test_hint_*.gd`, `test_run_feedback.gd`, `test_edit_and_star_feedback.gd` | the facts a run records, hint choice and levels, the pulse, failure sentences, refusal priority, star lines |
+| Feedback model check | `tests/simulation/test_feedback_model_check.gd`, `tests/support/plain_replay.gd` | on 500 random runs the failing instruction number, loop pass, goal passes and message kind equal an independent plain replay; every suggested block is a true shortest-route step; a child who only follows level-2 hints solves Missions 1 to 3 from 360+ starting programs and builds exactly the shortest route from nothing |
+| Child text | `tests/missions/test_feedback_content.gd` | every case has words; sentences, words and tone follow the language rules; no technical token reaches a child |
 | Fuzz / hostile input | `test_program_parser.gd`, `test_program_model_check.gd` | 500 seeded mutated programs, 200,000-block lists, cyclic data: no crash, bounded time, invalid never runs |
 | Mutation check | `tools/mutation_check.py` | the tests above fail when real bugs are injected (see below) |
 
@@ -27,7 +30,7 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 
 ## Mutation check
 
-`tools/mutation_check.py` injects 52 known bugs (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
+`tools/mutation_check.py` injects 118 known bugs (the last 66 target hints, route finding, scoring facts and feedback) (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
 
 ## Not covered yet
 
