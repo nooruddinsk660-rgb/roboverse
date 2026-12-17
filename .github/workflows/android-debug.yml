@@ -1,0 +1,104 @@
+# Builds an installable DEBUG APK of RoboVerse and uploads it as a build artifact.
+#
+# Written for Godot 4.7.2 from the official export documentation (JDK 17,
+# platform-tools, build-tools 35.0.1, platform android-35, cmdline-tools,
+# CMake 3.10.2.4988404, NDK 28.1.13356709). NOT yet run on GitHub: the first
+# run may need small fixes; see docs/reports/PHASE0_ANDROID_BUILD.md.
+#
+# Run it by hand: GitHub -> Actions -> "android-debug-apk" -> Run workflow.
+# No secrets are used. The debug key is generated fresh on every run, so each
+# build has a different signature: uninstall the old app before installing a
+# new build (Android refuses to update an app signed with a different key).
+name: android-debug-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot and its export templates
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q godot.zip
+          unzip -q templates.tpz -d "$RUNNER_TEMP/templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv "$RUNNER_TEMP/templates/templates" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Run the headless tests first
+        run: |
+          "$GODOT" --headless --path . --import
+          tools/run_tests.sh
+
+      - name: Install the Android SDK packages Godot needs
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK=$sdk" >> "$GITHUB_ENV"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null || true
+          "$manager" --sdk_root="$sdk" "platform-tools" "build-tools;35.0.1" "platforms;android-35" \
+            "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;28.1.13356709"
+
+      - name: Create a throwaway debug signing key and tell Godot where everything is
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.config/godot"
+          for name in editor_settings-4.tres editor_settings-4.7.tres; do
+            {
+              echo '[gd_resource type="EditorSettings" format=3]'
+              echo
+              echo '[resource]'
+              echo "export/android/java_sdk_path = \"$JAVA_HOME\""
+              echo "export/android/android_sdk_path = \"$ANDROID_SDK\""
+            } > "$HOME/.config/godot/$name"
+          done
+
+      - name: Export the debug APK
+        run: |
+          set -euo pipefail
+          cp tools/android/export_presets.cfg.template export_presets.cfg
+          mkdir -p build
+          "$GODOT" --headless --path . --export-debug "Android Debug" build/roboverse-debug.apk
+          ls -l build/roboverse-debug.apk
+          unzip -l build/roboverse-debug.apk | tail -n 3
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: roboverse-debug-apk
+          path: build/roboverse-debug.apk
+          retention-days: 14
+          if-no-files-found: error

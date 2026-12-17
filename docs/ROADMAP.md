@@ -1,6 +1,6 @@
 # RoboVerse: roadmap to a 3D Android game
 
-Status date: 2026-12-16 (Phase 0: Component 5 done, APK pipeline next). Owner: Noor. This file is the single plan; reports in `docs/reports/` say what each step really delivered.
+Status date: 2026-12-16 (Phase 0: Component 5 done, APK pipeline written and waiting for its first run). Owner: Noor. This file is the single plan; reports in `docs/reports/` say what each step really delivered.
 
 ## 1. Fixed facts the plan is built on
 
@@ -20,7 +20,7 @@ Status date: 2026-12-16 (Phase 0: Component 5 done, APK pipeline next). Owner: N
 
 | Phase | What | Exit evidence | Needs from Noor |
 |---|---|---|---|
-| **0 Baseline and enablers** | Re-baseline (done: 666/666). Component 5, hints and failure feedback, logic only (done: 872/872, 66 new mutants killed). 3D decisions recorded (done, D55 to D57). GitHub Actions workflow that builds an installable debug APK (next). | Full suite green, mutants caught, APK built by CI | Push repo to GitHub, run the workflow once, install the APK on the Moto g45, report what you see |
+| **0 Baseline and enablers** | Re-baseline (done: 666/666). Component 5, hints and failure feedback, logic only (done: 872/872, 66 new mutants killed). 3D decisions recorded (done, D55 to D57). GitHub Actions workflow that builds an installable debug APK (written, not yet run on GitHub). | Full suite green, mutants caught, APK built by CI | Push repo to GitHub, run the workflow once, install the APK on the Moto g45, report what you see |
 | **1 3D feasibility spike** | Tiny 3D tile world and placeholder Pip driven by the real kernel; yaw and camera-framing proofs; renderer decision (Compatibility vs Mobile) from current docs; benchmark scene; 2 or 3 style variants | Headless transform tests, benchmark numbers from the Moto g45 (average FPS, p95 frame time, draw calls) | Pick the visual style; paste benchmark numbers |
 | **2 Remaining logic** | Save and progression, garage model, tutorial state machine, Time Lab logic (prediction, black box, investigation, ghost trail, motor mirror), journal, settings and parent gate, app-shell navigation | Each: tests, mutants, report | Nothing, unless a decision is needed |
 | **3 Look and Pip** | Style guide and tokens, materials and shaders, lighting, colour-vision-safe palette, Pip with wheel-true motion, five mission yards | Screenshots or APK review | Style review |

@@ -183,3 +183,9 @@ Published specs: Snapdragon 6s Gen 3, Adreno 619, 4 or 8 GB RAM, 720 x 1600 at u
 
 **D57. Open decisions D26, D27 and D36 keep their defaults; haptics stay off.**
 Single block selection (D26), a newly added block or Repeat becomes active and selected (D27), and stars combine across replays (D36) are confirmed by the owner. The app requests no VIBRATE permission.
+
+**D58. The first build shows a build check screen, not a game screen.**
+`scenes/devcheck/device_check.tscn` is the main scene until the real start screen exists. It proves on the phone itself that data files were packed into the build and that the real logic (campaign, scoring, feedback, hints) runs there. The earlier Pip demo stays one tap away.
+
+**D59. Debug builds use a throwaway key made on every run; the preset template is committed, the preset is not.**
+`tools/android/export_presets.cfg.template` holds no secrets and is copied to the git-ignored `export_presets.cfg` by the workflow (keeps D13). Because each build has a new debug key, the old app must be uninstalled before installing a new build. Release signing uses protected secrets later and is never committed.

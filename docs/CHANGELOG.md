@@ -10,7 +10,10 @@
 - `Program.display_number`, `Translations.format` and `Translations.placeholders_in`.
 - 84 child-facing texts in `data/translations/en.json` (hints, feedback, edit refusals, star goals, block names).
 - `docs/ROADMAP.md`, decisions D46 to D57, `docs/reports/M2_HINTS_AND_FEEDBACK.md`.
-- 206 more tests (872 in total) and 66 more mutants (118 in total).
+- 206 more tests and 66 more mutants (118 in total).
+
+### Added (Phase 0: Android build)
+- `.github/workflows/android-debug.yml` (builds a debug APK on GitHub), `tools/android/export_presets.cfg.template`, and a build check screen (`scenes/devcheck/`) as the main scene; 5 more tests (877 in total). Not yet run on GitHub or on a phone. See `docs/reports/PHASE0_ANDROID_BUILD.md`.
 
 ### Changed
 - `tests/support/mission_solver.gd` moved to `scripts/mission/route_finder.gd` (`RouteFinder`); `tests/unit/test_mission_solver.gd` is now `test_route_finder.gd`.

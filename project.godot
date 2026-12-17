@@ -8,7 +8,7 @@ config_version=5
 
 config/name="RoboVerse: Little Engineers"
 config/features=PackedStringArray("4.7")
-run/main_scene="res://scenes/spike/m0_spike.tscn"
+run/main_scene="res://scenes/devcheck/device_check.tscn"
 
 [display]
 
