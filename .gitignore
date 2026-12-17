@@ -4,4 +4,5 @@ export_presets.cfg
 *.keystore
 *.jks
 .mono/
+build/
 builds/
