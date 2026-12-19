@@ -51,6 +51,11 @@ func test_sounds_are_audible_but_quiet() -> void:
 		assert_gt(_rms(samples), 0.02, "%s has body" % sound)
 
 
+func test_the_motor_hum_is_a_quiet_background() -> void:
+	# It plays for the whole run, so it must sit well below the effects.
+	assert_lt(_peak(Sfx.samples_of(Sfx.get_stream("motor"))), 0.3)
+
+
 func test_one_shot_sounds_start_and_end_silently() -> void:
 	for sound: String in Sfx.NAMES:
 		if sound == "motor":

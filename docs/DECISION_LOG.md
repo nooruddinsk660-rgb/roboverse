@@ -189,3 +189,23 @@ Single block selection (D26), a newly added block or Repeat becomes active and s
 
 **D59. Debug builds use a throwaway key made on every run; the preset template is committed, the preset is not.**
 `tools/android/export_presets.cfg.template` holds no secrets and is copied to the git-ignored `export_presets.cfg` by the workflow (keeps D13). Because each build has a new debug key, the old app must be uninstalled before installing a new build. Release signing uses protected secrets later and is never committed.
+
+## First playable 3D build (2026-12-16)
+
+**D60. The game uses the Compatibility (OpenGL ES 3) renderer on every platform.**
+It is the lowest-risk choice for a low-end phone (Adreno 619) and the family the sandbox can also draw with, so screens can be checked by eye before they are sent. Revisit after the first speed measurements on the phone.
+
+**D61. The look: bright toy colours, wood and metal, sharp bevelled edges (owner's choice).**
+Everything is built from bevelled boxes and a few primitives, with vertex colours for depth (darker near the ground) and two generated textures (wood planks, brushed steel). No real shadows yet: a soft blob under Pip stands in (cheaper on a phone).
+
+**D62. One tilted camera, fitted to the map.**
+A fixed 64 degree view from the south, with the distance computed for each map and screen shape so the whole map is always visible with a margin. Tests check this on five screen shapes for every mission, using the engine's own projection.
+
+**D63. Tap to add; dim, do not disable, when a block cannot be added.**
+Blocks are added with a tap; drag and drop comes later. When the program is full the block is dimmed but still tappable, so the tap can explain why (a greyed, dead button tells a child nothing). Only a running program locks the controls. Every tap target is at least 60 units tall on the 720-unit canvas.
+
+**D64. All sounds are made by code and are tested as numbers.**
+Short, quiet, warm blips; a motor hum that loops without a click and whose pitch follows Pip's wheel speed; a mute button. They still need listening to on the phone.
+
+**D65. The playable slice came first, ahead of the 3D spike and the Programming Bench phases.**
+The owner's feedback on the diagnostic build made visible, playable progress the priority. `GameSession` holds all play rules so the screen stays thin and every rule is tested without drawing anything.

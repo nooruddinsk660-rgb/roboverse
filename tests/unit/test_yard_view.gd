@@ -116,9 +116,9 @@ func _run(mission: MissionDefinition, ticks: int) -> ProgramRunner:
 func test_pip_follows_the_kernel_pose() -> void:
 	var pair: Array = _view_in_viewport(Vector2i(1280, 720))
 	var view: YardView = pair[1]
-	var mission: MissionDefinition = _mission(2)
+	var mission: MissionDefinition = _mission(1)
 	view.show_mission(mission.grid, mission.start_heading)
-	var runner: ProgramRunner = _run(mission, 60)
+	var runner: ProgramRunner = _run(mission, 45)
 	view.bind_kernel(runner.get_kernel())
 	view._process(0.016)
 	var kernel: SimKernel = runner.get_kernel()

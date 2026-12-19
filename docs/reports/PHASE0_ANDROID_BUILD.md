@@ -14,10 +14,12 @@ Headless suite: **877 tests, 877 passed**. Five of them cover the build check sc
 
 Partly checked here: Godot 4.7.2 reads the preset and recognises "Android Debug". Exporting in the sandbox stops only on the things the workflow installs (export templates, Android SDK `platform-tools` and `build-tools`), and the template folder name the workflow uses (`4.7.2.stable`) is the one Godot expects.
 
+## Update (2026-12-16, after the owner's screen recording)
+
+The workflow ran on GitHub, the APK installed on the Moto g45 and started. The recording shows the Godot splash, then the build check screen (5 missions loaded, every reference solution 3 of 3 stars, 127 text entries, the sample feedback and both hints), then the Pip demo driving Mission 4 to the flag with the bolt collected. So the pipeline, the data packing and the logic are verified on the phone.
+
 ## Not yet verified
 
-- **The workflow has never run on GitHub.** The sandbox cannot reach the Android SDK hosts, so no APK was built here. The SDK package list and Godot's requirements come from the official Godot 4.7 export documentation, but the first run may need a small fix. If a step fails, send me the red step's log.
-- Whether the APK installs and starts on the Moto g45, and how the screen looks (font size, scrolling, the button) on a 20:9 phone.
 - The package name `com.academicstars.roboverse` is a placeholder. Store package names are permanent, so confirm or change it before any release.
 
 ## How to use it (Noor)
