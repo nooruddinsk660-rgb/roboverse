@@ -1,0 +1,414 @@
+extends GutTest
+## The playable screen, driven the way a child would: taps on buttons.
+
+var _screen: GameScreen = null
+
+
+func before_each() -> void:
+	_screen = load("res://scenes/game/game_screen.tscn").instantiate()
+	add_child_autofree(_screen)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _press(button: Button) -> void:
+	assert_not_null(button)
+	assert_false(button.disabled, "%s can be tapped" % button.text)
+	button.pressed.emit()
+
+
+func _build(letters: String) -> void:
+	for letter: String in letters:
+		match letter:
+			"F":
+				_press(_screen.get_palette_button("forward"))
+			"L":
+				_press(_screen.get_palette_button("turn_left"))
+			"R":
+				_press(_screen.get_palette_button("turn_right"))
+			"P":
+				_press(_screen.get_palette_button("repeat"))
+
+
+func _finish() -> void:
+	_press(_screen.get_run_button())
+	_screen.session.get_driver().step_ticks(500000)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _open(index: int) -> void:
+	_press(_screen.get_mission_button(index))
+	await get_tree().process_frame
+
+
+# ----------------------------------------------------------------- first sight --
+
+func test_the_first_mission_is_shown() -> void:
+	assert_eq(_screen.get_title_text(), "1. Wake Up, Pip")
+	assert_eq(_screen.get_palette_types(), ["forward"] as Array[String])
+	assert_eq(_screen.get_chip_count(), 0)
+	assert_false(_screen.is_result_visible())
+	assert_eq(_screen.get_feedback_lines().size(), 0)
+	assert_eq(_screen.get_hint_text(), "")
+	assert_eq(_screen.get_sound_button().text, "Sound on")
+
+
+func test_the_yard_shows_the_first_mission() -> void:
+	var yard: YardView = _screen.get_yard_view()
+	assert_not_null(yard.get_yard())
+	var mission: MissionDefinition = _screen.session.get_mission()
+	var start: Vector2i = mission.grid.get_start()
+	assert_eq(yard.get_pip().position, Vector3(start.x, 0, start.y))
+
+
+func test_only_the_missions_own_blocks_are_in_the_palette() -> void:
+	await _open(1)
+	assert_eq(_screen.get_palette_types().size(), 3)
+	assert_null(_screen.get_palette_button("repeat"))
+	await _open(3)
+	assert_eq(_screen.get_palette_types().size(), 4)
+	assert_not_null(_screen.get_palette_button("repeat"))
+
+
+func test_empty_program_buttons_are_off() -> void:
+	assert_true(_screen.get_undo_button().disabled)
+	assert_true(_screen.get_delete_button().disabled)
+	assert_true(_screen.get_clear_button().disabled)
+	assert_false(_screen.get_run_button().disabled)
+
+
+# --------------------------------------------------------------------- building --
+
+func test_tapping_a_block_adds_it() -> void:
+	_build("F")
+	assert_eq(_screen.get_chip_count(), 1)
+	assert_eq(_screen.session.get_editor().get_block_count(), 1)
+	assert_false(_screen.get_undo_button().disabled)
+	assert_false(_screen.get_clear_button().disabled)
+
+
+func test_chips_are_numbered_in_order() -> void:
+	await _open(1)
+	_build("FRFLF")
+	assert_eq(_screen.get_chip_count(), 5)
+	var blocks: Array[BlockNode] = _screen.session.get_editor().get_program().blocks
+	for index: int in blocks.size():
+		var chip: Button = _screen.get_chip(blocks[index].id)
+		assert_true(chip.text.begins_with("%d " % (index + 1)), chip.text)
+
+
+func test_a_repeat_numbers_its_blocks_after_itself() -> void:
+	await _open(3)
+	_build("PFRFL")
+	var program: Program = _screen.session.get_editor().get_program()
+	assert_eq(program.blocks.size(), 1)
+	assert_eq(program.blocks[0].body.size(), 4, "the new blocks went inside the Repeat")
+	var inner: BlockNode = program.blocks[0].body[0]
+	assert_true(_screen.get_chip(inner.id).text.begins_with("2 "))
+
+
+func test_the_repeat_count_buttons_work() -> void:
+	await _open(3)
+	_build("PF")
+	var plus: Button = _find_button("+")
+	_press(plus)
+	assert_eq(_screen.session.get_editor().get_program().blocks[0].count, 3)
+	_press(_find_button("-"))
+	_press(_find_button("-"))
+	assert_eq(_screen.session.get_editor().get_program().blocks[0].count, 2, "cannot go below the minimum")
+
+
+func _find_button(label: String) -> Button:
+	for node: Node in _screen.find_children("*", "Button", true, false):
+		if (node as Button).text == label:
+			return node as Button
+	return null
+
+
+func test_the_block_counter_shows_use_against_the_limit() -> void:
+	_build("FF")
+	var found: bool = false
+	for label: Node in _screen.find_children("*", "Label", true, false):
+		if (label as Label).text == "2 of 6 blocks":
+			found = true
+	assert_true(found)
+
+
+func test_undo_delete_and_clear() -> void:
+	_build("FFF")
+	_press(_screen.get_undo_button())
+	assert_eq(_screen.get_chip_count(), 2)
+	var blocks: Array[BlockNode] = _screen.session.get_editor().get_program().blocks
+	_screen.get_chip(blocks[0].id).pressed.emit()
+	assert_false(_screen.get_delete_button().disabled)
+	_press(_screen.get_delete_button())
+	assert_eq(_screen.get_chip_count(), 1)
+	_press(_screen.get_clear_button())
+	assert_eq(_screen.get_chip_count(), 0)
+
+
+func test_a_full_program_shows_a_kind_message_and_keeps_the_program() -> void:
+	_build("FFFFFF")
+	_press(_screen.get_palette_button("forward"))
+	assert_eq(_screen.get_chip_count(), 6)
+	assert_eq(_screen.get_feedback_lines(), PackedStringArray(["Pip's program is full! Take a block away first."]))
+
+
+func test_the_message_goes_away_on_the_next_edit() -> void:
+	_build("FFFFFF")
+	_press(_screen.get_palette_button("forward"))
+	_press(_screen.get_undo_button())
+	assert_eq(_screen.get_feedback_lines().size(), 0)
+
+
+# -------------------------------------------------------------------- running --
+
+func test_a_winning_run_shows_the_stars_and_the_next_button() -> void:
+	_build("FFF")
+	await _finish()
+	assert_true(_screen.is_result_visible())
+	assert_eq(_screen.get_result_stars_earned(), 3)
+	assert_true(_screen.get_next_button().visible)
+	assert_eq(_screen.get_mission_stars_earned(0), 3)
+	assert_eq(_screen.get_run_button().text, "Run")
+	assert_false(_screen.get_run_button().disabled)
+
+
+func test_a_win_over_par_shows_only_the_stars_it_earned() -> void:
+	await _open(1)
+	_build("FRFLFLR")  # reaches the flag with the bolt, but uses 7 blocks where par is 5
+	await _finish()
+	assert_true(_screen.is_result_visible())
+	assert_eq(_screen.get_result_stars_earned(), 2)
+	assert_eq(_screen.get_mission_stars_earned(1), 2)
+
+
+func test_while_running_the_controls_are_locked() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	assert_true(_screen.get_run_button().disabled)
+	assert_eq(_screen.get_run_button().text, "Running...")
+	assert_true(_screen.get_palette_button("forward").disabled)
+	assert_true(_screen.get_clear_button().disabled)
+	assert_true(_screen.get_undo_button().disabled)
+	assert_true(_screen.get_reset_button().disabled)
+
+
+func test_the_mission_buttons_do_nothing_mid_run() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	_screen.get_mission_button(2).pressed.emit()
+	assert_eq(_screen.session.get_mission().id, _screen.session.get_mission_ids()[0])
+
+
+func test_next_mission_opens_the_following_one() -> void:
+	_build("FFF")
+	await _finish()
+	_press(_screen.get_next_button())
+	await get_tree().process_frame
+	assert_eq(_screen.get_title_text(), "2. Turn at the Sign")
+	assert_false(_screen.is_result_visible())
+	assert_eq(_screen.get_chip_count(), 0)
+	assert_eq(_screen.get_mission_stars_earned(0), 3, "the first mission keeps its stars")
+
+
+func test_the_last_mission_has_no_next_button() -> void:
+	await _open(4)
+	var mission: MissionDefinition = _screen.session.get_mission()
+	_screen.session.get_editor().load_program(mission.reference)
+	await _finish()
+	assert_true(_screen.is_result_visible())
+	assert_false(_screen.get_next_button().visible)
+
+
+func test_play_again_hides_the_result_and_puts_pip_back() -> void:
+	_build("FFF")
+	await _finish()
+	_press(_screen.get_again_button())
+	assert_false(_screen.is_result_visible())
+	var start: Vector2i = _screen.session.get_mission().grid.get_start()
+	assert_eq(_screen.session.get_kernel().get_grid_position(), start)
+
+
+func test_reset_after_a_failure_clears_the_message() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	assert_gt(_screen.get_feedback_lines().size(), 0)
+	_press(_screen.get_reset_button())
+	assert_eq(_screen.get_feedback_lines().size(), 0)
+
+
+func test_editing_after_a_win_hides_the_result() -> void:
+	_build("FFF")
+	await _finish()
+	_press(_screen.get_undo_button())
+	assert_false(_screen.is_result_visible())
+
+
+func test_the_result_panel_sits_inside_the_picture_not_over_the_controls() -> void:
+	_build("FFF")
+	await _finish()
+	await get_tree().process_frame
+	var result_panel: Control = null
+	for node: Node in _screen.find_children("*", "PanelContainer", true, false):
+		if node.get_parent() is CenterContainer:
+			result_panel = node as Control
+	assert_not_null(result_panel)
+	var picture: Control = result_panel.get_parent().get_parent() as Control
+	assert_true(picture.get_global_rect().encloses(result_panel.get_global_rect()), "inside the picture area")
+	assert_false(result_panel.get_global_rect().intersects(_screen.get_run_button().get_global_rect()), "not over Run")
+
+
+func test_a_full_program_dims_the_block_but_keeps_it_tappable() -> void:
+	_build("FFFFFF")
+	var button: Button = _screen.get_palette_button("forward")
+	assert_false(button.disabled, "a tap must explain why")
+	assert_lt(button.self_modulate.a, 1.0, "dimmed")
+
+
+func test_the_speed_button_switches_between_one_and_two() -> void:
+	_press(_screen.get_speed_button())
+	assert_eq(_screen.get_speed_button().text, "Speed 2x")
+	assert_eq(_screen.session.get_speed(), SimDriver.SPEED_2X)
+	_press(_screen.get_speed_button())
+	assert_eq(_screen.get_speed_button().text, "Speed 1x")
+
+
+func test_the_sound_button_mutes_and_unmutes() -> void:
+	_press(_screen.get_sound_button())
+	assert_true(_screen.sfx.muted)
+	assert_eq(_screen.get_sound_button().text, "Sound off")
+	_press(_screen.get_sound_button())
+	assert_false(_screen.sfx.muted)
+	assert_eq(_screen.get_sound_button().text, "Sound on")
+
+
+# ----------------------------------------------------------- failures and hints --
+
+func test_a_bump_shows_the_three_kind_lines_and_flashes_the_block() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	assert_eq(_screen.get_feedback_lines(), PackedStringArray([
+		"Pip bumped into a wall!",
+		"Instruction 2 tried to move Pip into a blocked tile.",
+		"Try a Turn Right before moving forward.",
+	]))
+	assert_false(_screen.is_result_visible())
+	var blocks: Array[BlockNode] = _screen.session.get_editor().get_program().blocks
+	assert_eq(_screen.get_glow_block_id(), blocks[1].id)
+
+
+func test_a_bump_wobbles_pip() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	_screen.get_yard_view()._process(0.02)
+	assert_ne(_screen.get_yard_view().get_pip().rotation.z, 0.0)
+
+
+func test_stopping_short_gives_a_suggestion() -> void:
+	_build("FF")
+	await _finish()
+	assert_eq(_screen.get_feedback_lines()[0], "Pip stopped before the flag.")
+	assert_eq(_screen.get_feedback_lines()[1], "Try adding a Move Forward at the end.")
+
+
+func test_the_hint_button_gives_a_nudge_then_a_highlighted_action() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	_press(_screen.get_hint_button())
+	var nudge: String = _screen.get_hint_text()
+	assert_ne(nudge, "")
+	_press(_screen.get_hint_button())
+	assert_ne(_screen.get_hint_text(), nudge)
+	assert_eq(_screen.get_glow_block_id(), _screen.session.get_editor().get_program().blocks[1].id)
+
+
+func test_a_hint_before_building_points_at_the_palette() -> void:
+	_press(_screen.get_hint_button())
+	_press(_screen.get_hint_button())
+	assert_eq(_screen.get_glow_palette_type(), "forward")
+
+
+func test_a_hint_for_a_program_not_run_yet_points_at_run() -> void:
+	_build("FF")
+	_press(_screen.get_hint_button())
+	_press(_screen.get_hint_button())
+	assert_true(_screen.is_run_glowing())
+
+
+func test_an_edit_clears_the_hint_and_its_glow() -> void:
+	_build("FF")
+	_press(_screen.get_hint_button())
+	_press(_screen.get_hint_button())
+	_press(_screen.get_palette_button("forward"))
+	assert_eq(_screen.get_hint_text(), "")
+	assert_false(_screen.is_run_glowing())
+	assert_eq(_screen.get_glow_palette_type(), "")
+
+
+func test_the_hint_button_pulses_after_three_failed_runs() -> void:
+	await _open(1)
+	_build("FF")
+	for _i: int in 3:
+		await _finish()
+		_press(_screen.get_reset_button())
+	var brightest: float = 1.0
+	for _i: int in 12:
+		_screen._process(0.1)
+		brightest = maxf(brightest, _screen.get_hint_button().modulate.r)
+	assert_gt(brightest, 1.2)
+
+
+func test_the_hint_button_is_calm_before_three_failures() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	for _i: int in 12:
+		_screen._process(0.1)
+		assert_eq(_screen.get_hint_button().modulate, Color.WHITE)
+
+
+func test_a_glowing_block_returns_to_normal_when_the_glow_clears() -> void:
+	await _open(1)
+	_build("FF")
+	await _finish()
+	var chip: Button = _screen.get_chip(_screen.get_glow_block_id())
+	for _i: int in 6:
+		_screen._process(0.07)
+	_press(_screen.get_reset_button())
+	_press(_screen.get_undo_button())
+	for _i: int in 3:
+		_screen._process(0.07)
+	assert_eq(_screen.get_glow_block_id(), "")
+	for node: Node in _screen.find_children("*", "Button", true, false):
+		assert_eq((node as Button).modulate, Color.WHITE, "%s is back to normal" % (node as Button).text)
+	assert_not_null(chip)
+
+
+# --------------------------------------------------------------------- layout ----
+
+func test_every_tap_target_is_big_enough() -> void:
+	await _open(3)
+	_build("PFRFL")
+	for node: Node in _screen.find_children("*", "Button", true, false):
+		var button: Button = node as Button
+		assert_gte(button.custom_minimum_size.y, 60.0, "%s is at least 60 units tall" % button.text)
+
+
+func test_the_screen_fits_a_phone_without_clipping_its_minimum_sizes() -> void:
+	for size: Vector2 in [Vector2(1280, 720), Vector2(1600, 720)]:
+		var minimum: Vector2 = _screen.get_combined_minimum_size()
+		assert_lte(minimum.x, size.x, "minimum width fits %s" % str(size))
+		assert_lte(minimum.y, size.y, "minimum height fits %s" % str(size))
+
+
+func test_the_five_mission_buttons_switch_missions() -> void:
+	for index: int in range(1, 5):
+		await _open(index)
+		assert_eq(_screen.session.get_mission().id, _screen.session.get_mission_ids()[index])
+		assert_true(_screen.get_title_text().begins_with("%d. " % (index + 1)))

@@ -1,0 +1,902 @@
+class_name GameScreen
+extends Control
+## The playable screen: the 3D yard on the left, and on the right the block
+## palette, Pip's program, kind feedback, hints and the run controls.
+##
+## This file only DRAWS and forwards taps to the GameSession (which holds the
+## rules). Layout is for landscape phones; every tap target is at least 60 units
+## tall on the 720-unit-high canvas (about 8 mm on a 6.5 inch phone).
+
+const MARGIN: int = 12
+const TARGET: float = 64.0
+
+var session: GameSession = null
+var sfx: SfxPlayer = null
+
+var _yard: YardView = null
+var _view_container: SubViewportContainer = null
+var _title_label: Label = null
+var _task_label: Label = null
+var _mission_buttons: Array[Button] = []
+var _mission_stars: Array[HBoxContainer] = []
+var _palette_row: HFlowContainer = null
+var _palette_buttons: Dictionary = {}
+var _program_box: VBoxContainer = null
+var _count_label: Label = null
+var _empty_label: Label = null
+var _feedback_panel: PanelContainer = null
+var _what_label: Label = null
+var _which_label: Label = null
+var _try_label: Label = null
+var _hint_label: Label = null
+var _run_button: Button = null
+var _reset_button: Button = null
+var _speed_button: Button = null
+var _undo_button: Button = null
+var _delete_button: Button = null
+var _clear_button: Button = null
+var _hint_button: Button = null
+var _sound_button: Button = null
+var _result_panel: PanelContainer = null
+var _overlay_layer: CenterContainer = null
+var _view_holder: Control = null
+var _result_title: Label = null
+var _result_what: Label = null
+var _result_stars: HBoxContainer = null
+var _result_lines: VBoxContainer = null
+var _next_button: Button = null
+var _again_button: Button = null
+var _margin_box: MarginContainer = null
+
+var _chips: Dictionary = {}
+var _number: int = 0
+var _time: float = 0.0
+var _bolt_seen: bool = false
+var _glow_block_id: String = ""
+var _glow_palette_type: String = ""
+var _glow_run: bool = false
+var _glowing: Array[Control] = []
+
+
+func _ready() -> void:
+	theme = GameTheme.build()
+	if session == null:
+		session = GameSession.create_default()
+	if session == null:
+		return
+	add_child(session)
+	sfx = SfxPlayer.new()
+	add_child(sfx)
+	_build_ui()
+	session.mission_opened.connect(_on_mission_opened)
+	session.program_edited.connect(_on_program_edited)
+	session.edit_refused.connect(_on_edit_refused)
+	session.run_started.connect(_on_run_started)
+	session.run_finished.connect(_on_run_finished)
+	session.run_reset.connect(_on_run_reset)
+	session.hint_given.connect(_on_hint_given)
+	get_viewport().size_changed.connect(_apply_safe_margins)
+	_apply_safe_margins()
+	session.open_mission(session.get_mission_ids()[0])
+
+
+# ----------------------------------------------------------------------- build --
+
+func _t(key: String) -> String:
+	return session.get_text().text(key)
+
+
+func _build_ui() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var backdrop := ColorRect.new()
+	backdrop.color = Look.BACKDROP
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
+
+	_margin_box = MarginContainer.new()
+	_margin_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_margin_box)
+
+	var main := HBoxContainer.new()
+	main.add_theme_constant_override("separation", MARGIN)
+	_margin_box.add_child(main)
+
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.55
+	left.add_theme_constant_override("separation", 8)
+	main.add_child(left)
+	_build_top_bar(left)
+	_build_view(left)
+
+	var side := PanelContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_stretch_ratio = 1.0
+	side.custom_minimum_size = Vector2(440, 0)
+	main.add_child(side)
+	_build_side(side)
+	_build_result_overlay()
+
+
+func _build_top_bar(parent: Control) -> void:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	parent.add_child(bar)
+	var ids: Array[String] = session.get_mission_ids()
+	for index: int in ids.size():
+		var holder := VBoxContainer.new()
+		holder.add_theme_constant_override("separation", 0)
+		var button := Button.new()
+		button.text = str(index + 1)
+		button.custom_minimum_size = Vector2(TARGET, 60)
+		button.pressed.connect(_on_mission_button.bind(ids[index]))
+		holder.add_child(button)
+		var stars := HBoxContainer.new()
+		stars.alignment = BoxContainer.ALIGNMENT_CENTER
+		stars.add_theme_constant_override("separation", 1)
+		for _s: int in 3:
+			stars.add_child(StarIcon.new(14.0, false))
+		holder.add_child(stars)
+		bar.add_child(holder)
+		_mission_buttons.append(button)
+		_mission_stars.append(stars)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(spacer)
+	_sound_button = Button.new()
+	_sound_button.custom_minimum_size = Vector2(150, 60)
+	_sound_button.pressed.connect(_on_sound_pressed)
+	bar.add_child(_sound_button)
+	_update_sound_button()
+
+
+func _build_view(parent: Control) -> void:
+	# Mission name and task sit ABOVE the picture, so they never hide part of the yard.
+	var title_panel := PanelContainer.new()
+	title_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.13, 0.17, 0.23), GameTheme.PANEL_EDGE))
+	parent.add_child(title_panel)
+	var title_box := HBoxContainer.new()
+	title_box.add_theme_constant_override("separation", 14)
+	title_panel.add_child(title_box)
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 28)
+	title_box.add_child(_title_label)
+	_task_label = Label.new()
+	_task_label.add_theme_font_size_override("font_size", 21)
+	_task_label.add_theme_color_override("font_color", GameTheme.INK_DIM)
+	_task_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_task_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_box.add_child(_task_label)
+
+	var holder := Control.new()
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.clip_contents = true
+	parent.add_child(holder)
+	_view_holder = holder
+
+	_view_container = SubViewportContainer.new()
+	_view_container.stretch = true
+	_view_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_view_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_view_container)
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_2X
+	viewport.handle_input_locally = false
+	_view_container.add_child(viewport)
+	_yard = YardView.new()
+	viewport.add_child(_yard)
+	_view_container.resized.connect(_on_view_resized)
+
+
+func _build_side(side: PanelContainer) -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	side.add_child(column)
+
+	column.add_child(_small_label(_t("ui.blocks")))
+	_palette_row = HFlowContainer.new()
+	_palette_row.add_theme_constant_override("h_separation", 8)
+	_palette_row.add_theme_constant_override("v_separation", 8)
+	column.add_child(_palette_row)
+
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var program_label: Label = _small_label(_t("ui.program"))
+	program_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(program_label)
+	_count_label = _small_label("")
+	header.add_child(_count_label)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var scroll_box := VBoxContainer.new()
+	scroll_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(scroll_box)
+	_program_box = VBoxContainer.new()
+	_program_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_program_box.add_theme_constant_override("separation", 6)
+	scroll_box.add_child(_program_box)
+	_empty_label = Label.new()
+	_empty_label.text = _t("ui.empty_program")
+	_empty_label.add_theme_color_override("font_color", GameTheme.INK_DIM)
+	_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scroll_box.add_child(_empty_label)
+
+	_feedback_panel = PanelContainer.new()
+	_feedback_panel.visible = false
+	column.add_child(_feedback_panel)
+	var feedback_box := VBoxContainer.new()
+	feedback_box.add_theme_constant_override("separation", 2)
+	_feedback_panel.add_child(feedback_box)
+	_what_label = _wrapped_label(26)
+	feedback_box.add_child(_what_label)
+	_which_label = _wrapped_label(21)
+	feedback_box.add_child(_which_label)
+	_try_label = _wrapped_label(21)
+	_try_label.add_theme_color_override("font_color", GameTheme.WARN)
+	feedback_box.add_child(_try_label)
+	_hint_label = _wrapped_label(21)
+	_hint_label.add_theme_color_override("font_color", Color("8cf6ff"))
+	_hint_label.visible = false
+	column.add_child(_hint_label)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	column.add_child(top_row)
+	_run_button = Button.new()
+	_run_button.text = _t("ui.run")
+	_run_button.custom_minimum_size = Vector2(0, 76)
+	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_run_button.add_theme_font_size_override("font_size", 32)
+	GameTheme.apply_button_look(_run_button, GameTheme.GOOD, GameTheme.BLOCK_INK)
+	_run_button.pressed.connect(_on_run_pressed)
+	top_row.add_child(_run_button)
+	_reset_button = _control_button(_t("ui.reset"), _on_reset_pressed, 130)
+	top_row.add_child(_reset_button)
+	_speed_button = _control_button(_t("ui.speed_1"), _on_speed_pressed, 150)
+	top_row.add_child(_speed_button)
+
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 8)
+	column.add_child(bottom_row)
+	_undo_button = _control_button(_t("ui.undo"), _on_undo_pressed, 0)
+	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(_undo_button)
+	_delete_button = _control_button(_t("ui.delete"), _on_delete_pressed, 0)
+	_delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(_delete_button)
+	_clear_button = _control_button(_t("ui.clear"), _on_clear_pressed, 0)
+	_clear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(_clear_button)
+	_hint_button = _control_button(_t("ui.hint"), _on_hint_pressed, 0)
+	_hint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	GameTheme.apply_button_look(_hint_button, Color("2a6f9e"))
+	bottom_row.add_child(_hint_button)
+
+
+func _build_result_overlay() -> void:
+	_overlay_layer = CenterContainer.new()
+	_overlay_layer.visible = false
+	_overlay_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view_holder.add_child(_overlay_layer)
+	_result_panel = PanelContainer.new()
+	_result_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.1, 0.13, 0.18, 0.96), GameTheme.WARN, 3))
+	_overlay_layer.add_child(_result_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.custom_minimum_size = Vector2(520, 0)
+	_result_panel.add_child(box)
+	_result_title = Label.new()
+	_result_title.text = _t("ui.complete")
+	_result_title.add_theme_font_size_override("font_size", 40)
+	_result_title.add_theme_color_override("font_color", GameTheme.WARN)
+	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_result_title)
+	_result_what = _wrapped_label(26)
+	_result_what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_result_what)
+	_result_stars = HBoxContainer.new()
+	_result_stars.alignment = BoxContainer.ALIGNMENT_CENTER
+	_result_stars.add_theme_constant_override("separation", 10)
+	for _s: int in 3:
+		_result_stars.add_child(StarIcon.new(64.0, false))
+	box.add_child(_result_stars)
+	_result_lines = VBoxContainer.new()
+	_result_lines.add_theme_constant_override("separation", 4)
+	box.add_child(_result_lines)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	_again_button = _control_button(_t("ui.again"), _on_again_pressed, 200)
+	buttons.add_child(_again_button)
+	_next_button = _control_button(_t("ui.next"), _on_next_pressed, 240)
+	GameTheme.apply_button_look(_next_button, GameTheme.GOOD, GameTheme.BLOCK_INK)
+	buttons.add_child(_next_button)
+
+
+func _small_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_color", GameTheme.INK_DIM)
+	return label
+
+
+func _wrapped_label(size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", size)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+
+func _control_button(text: String, handler: Callable, min_width: float) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(min_width, 60)
+	button.add_theme_font_size_override("font_size", 24)
+	button.pressed.connect(handler)
+	return button
+
+
+# --------------------------------------------------------------------- mission --
+
+func _on_mission_button(mission_id: String) -> void:
+	if session.is_running():
+		return
+	sfx.play("tap")
+	session.open_mission(mission_id)
+
+
+func _on_mission_opened(_mission_id: String) -> void:
+	var mission: MissionDefinition = session.get_mission()
+	_yard.show_mission(mission.grid, mission.start_heading)
+	_yard.bind_kernel(session.get_kernel())
+	_yard.set_view_size(_view_container.size)
+	var editor: ProgramEditor = session.get_editor()
+	editor.selection_changed.connect(_on_selection_changed)
+	editor.history_changed.connect(_on_history_changed)
+	_title_label.text = "%d. %s" % [session.get_mission_number(), session.mission_text("name")]
+	_task_label.text = session.mission_text("task")
+	_bolt_seen = false
+	_clear_feedback()
+	_clear_glow()
+	_hide_result()
+	_rebuild_palette()
+	_refresh_program()
+	_refresh_mission_stars()
+	_set_editing_enabled(true)
+
+
+func _refresh_mission_stars() -> void:
+	var ids: Array[String] = session.get_mission_ids()
+	for index: int in ids.size():
+		var earned: int = session.get_best_stars(ids[index])
+		var icons: Array[Node] = _mission_stars[index].get_children()
+		for star: int in icons.size():
+			(icons[star] as StarIcon).earned = star < earned
+		var is_current: bool = ids[index] == session.get_mission().id
+		var fill: Color = GameTheme.WARN if is_current else GameTheme.BUTTON
+		GameTheme.apply_button_look(_mission_buttons[index], fill, GameTheme.BLOCK_INK if is_current else GameTheme.INK)
+
+
+func _rebuild_palette() -> void:
+	for child: Node in _palette_row.get_children():
+		_palette_row.remove_child(child)
+		child.queue_free()
+	_palette_buttons.clear()
+	for entry: PaletteEntry in session.get_editor().get_palette():
+		var button := Button.new()
+		button.text = session.block_name(entry.type)
+		button.custom_minimum_size = Vector2(150, TARGET)
+		button.add_theme_font_size_override("font_size", 23)
+		GameTheme.apply_button_look(button, GameTheme.block_color(entry.type), GameTheme.BLOCK_INK)
+		button.pressed.connect(_on_palette_pressed.bind(entry.type))
+		_palette_row.add_child(button)
+		_palette_buttons[entry.type] = button
+
+
+func _on_view_resized() -> void:
+	if _yard != null:
+		_yard.set_view_size(_view_container.size)
+
+
+# ----------------------------------------------------------------- the program --
+
+func _on_palette_pressed(block_type: String) -> void:
+	var result: EditResult = session.tap_add(block_type)
+	sfx.play("place" if result.ok and result.changed else "nope")
+
+
+func _on_program_edited() -> void:
+	_clear_feedback()
+	_clear_glow()
+	_hide_result()
+	_bolt_seen = false
+	_refresh_program()
+
+
+func _on_selection_changed(_selected: String, _destination: String) -> void:
+	_refresh_program()
+
+
+func _on_history_changed(_can_undo: bool, _can_redo: bool) -> void:
+	_update_buttons()
+
+
+func _refresh_program() -> void:
+	for child: Node in _program_box.get_children():
+		_program_box.remove_child(child)
+		child.queue_free()
+	_chips.clear()
+	_number = 0
+	var program: Program = session.get_editor().get_program()
+	for block: BlockNode in program.blocks:
+		_program_box.add_child(_build_chip(block))
+	_empty_label.visible = program.blocks.is_empty()
+	_update_buttons()
+
+
+func _build_chip(block: BlockNode) -> Control:
+	_number += 1
+	var number: int = _number
+	var editor: ProgramEditor = session.get_editor()
+	var selected: bool = editor.get_selected_id() == block.id
+	var fill: Color = GameTheme.block_color(block.type)
+	var button := Button.new()
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(0, TARGET)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 25)
+	button.text = "%d    %s" % [number, session.block_name(block.type)]
+	GameTheme.apply_button_look(button, fill, GameTheme.BLOCK_INK)
+	if selected:
+		button.add_theme_stylebox_override("normal", GameTheme.box(fill, Color.WHITE, 5))
+	button.pressed.connect(_on_chip_pressed.bind(block.id, block.is_repeat()))
+	_chips[block.id] = button
+	if not block.is_repeat():
+		return button
+
+	var holder := VBoxContainer.new()
+	holder.add_theme_constant_override("separation", 4)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	header.add_child(button)
+	var minus := _control_button("-", _on_repeat_changed.bind(block.id, -1), TARGET)
+	header.add_child(minus)
+	var count := Label.new()
+	count.text = "%d %s" % [block.count, _t("ui.times")]
+	count.custom_minimum_size = Vector2(96, 0)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(count)
+	var plus := _control_button("+", _on_repeat_changed.bind(block.id, 1), TARGET)
+	header.add_child(plus)
+	holder.add_child(header)
+
+	var body_row := HBoxContainer.new()
+	var bar := ColorRect.new()
+	bar.color = GameTheme.REPEAT
+	bar.custom_minimum_size = Vector2(10, 0)
+	body_row.add_child(bar)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 4)
+	var inner := MarginContainer.new()
+	inner.add_theme_constant_override("margin_left", 12)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_child(body)
+	body_row.add_child(inner)
+	for child: BlockNode in block.body:
+		body.add_child(_build_chip(child))
+	if editor.get_destination_id() == block.id:
+		var note := _small_label(_t("ui.add_inside"))
+		note.add_theme_color_override("font_color", GameTheme.WARN)
+		body.add_child(note)
+	holder.add_child(body_row)
+	return holder
+
+
+func _on_chip_pressed(block_id: String, is_repeat: bool) -> void:
+	sfx.play("tap")
+	if is_repeat:
+		var editor: ProgramEditor = session.get_editor()
+		if editor.get_destination_id() == block_id:
+			session.select_top_level()
+		else:
+			session.select_destination(block_id)
+	session.select_block(block_id)
+
+
+func _on_repeat_changed(block_id: String, delta: int) -> void:
+	var result: EditResult = session.change_repeat_count(block_id, delta)
+	sfx.play("tap" if result.ok else "nope")
+
+
+func _on_undo_pressed() -> void:
+	sfx.play("tap")
+	session.undo()
+
+
+func _on_delete_pressed() -> void:
+	var result: EditResult = session.delete_selected()
+	sfx.play("tap" if result.ok else "nope")
+
+
+func _on_clear_pressed() -> void:
+	sfx.play("tap")
+	session.clear_program()
+
+
+func _update_buttons() -> void:
+	var editor: ProgramEditor = session.get_editor()
+	var running: bool = session.is_running()
+	_count_label.text = session.get_text().format("ui.blocks_used", {
+		"used": editor.get_block_count(), "limit": editor.get_block_limit()})
+	_undo_button.disabled = running or not editor.can_undo()
+	_delete_button.disabled = running or editor.get_selected_id().is_empty()
+	_clear_button.disabled = running or editor.is_empty()
+	for entry: PaletteEntry in editor.get_palette():
+		if _palette_buttons.has(entry.type):
+			var button: Button = _palette_buttons[entry.type]
+			# Only a running program locks a block. When a block cannot be added (the
+			# program is full) it is dimmed but still tappable, so a tap explains why.
+			button.disabled = running
+			button.self_modulate = Color(1, 1, 1, 0.55) if not entry.enabled else Color.WHITE
+
+
+func _set_editing_enabled(enabled: bool) -> void:
+	_run_button.disabled = not enabled
+	_run_button.text = _t("ui.run") if enabled else _t("ui.running")
+	_reset_button.disabled = not enabled
+	_update_buttons()
+
+
+# ------------------------------------------------------------------------- run --
+
+func _on_run_pressed() -> void:
+	sfx.play("tap")
+	_clear_glow()
+	session.run()
+
+
+func _on_run_started() -> void:
+	_clear_feedback()
+	_hide_result()
+	_bolt_seen = false
+	_set_editing_enabled(false)
+
+
+func _on_reset_pressed() -> void:
+	sfx.play("tap")
+	session.reset_run()
+
+
+func _on_run_reset() -> void:
+	_bolt_seen = false
+	_clear_feedback()
+	_hide_result()
+	sfx.stop_motor()
+
+
+func _on_speed_pressed() -> void:
+	sfx.play("tap")
+	var fast: bool = session.get_speed() == SimDriver.SPEED_1X
+	session.set_speed(SimDriver.SPEED_2X if fast else SimDriver.SPEED_1X)
+	_speed_button.text = _t("ui.speed_2") if fast else _t("ui.speed_1")
+
+
+func _on_run_finished(report: RunReport) -> void:
+	sfx.stop_motor()
+	_set_editing_enabled(true)
+	_refresh_mission_stars()
+	if report.is_success():
+		sfx.play("success")
+		_show_result(report)
+		return
+	var kind: int = report.message.kind
+	if kind == FeedbackMessage.Kind.BUMP_WALL or kind == FeedbackMessage.Kind.BUMP_EDGE \
+			or kind == FeedbackMessage.Kind.BUMP_AFTER_GOAL:
+		sfx.play("bump")
+		_yard.wobble()
+	else:
+		sfx.play("nope")
+	_show_feedback(report.lines.what, report.lines.which, report.lines.try_this, GameTheme.WARN)
+	if not report.highlight_block_id.is_empty():
+		_glow_block_id = report.highlight_block_id
+
+
+func _show_result(report: RunReport) -> void:
+	_result_what.text = report.lines.what
+	var icons: Array[Node] = _result_stars.get_children()
+	for star: int in icons.size():
+		(icons[star] as StarIcon).earned = star < report.stars()
+	for child: Node in _result_lines.get_children():
+		_result_lines.remove_child(child)
+		child.queue_free()
+	for line: Dictionary in report.star_lines:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.add_child(StarIcon.new(26.0, line["earned"]))
+		var text := Label.new()
+		text.text = line["text"]
+		text.add_theme_font_size_override("font_size", 23)
+		if not line["earned"]:
+			text.add_theme_color_override("font_color", GameTheme.INK_DIM)
+		row.add_child(text)
+		_result_lines.add_child(row)
+	if not report.lines.try_this.is_empty():
+		var invite := _wrapped_label(21)
+		invite.text = report.lines.try_this
+		invite.add_theme_color_override("font_color", GameTheme.WARN)
+		_result_lines.add_child(invite)
+	_next_button.visible = session.has_next_mission()
+	_overlay_layer.visible = true
+
+
+func _hide_result() -> void:
+	if _overlay_layer != null:
+		_overlay_layer.visible = false
+
+
+func _on_again_pressed() -> void:
+	sfx.play("tap")
+	_hide_result()
+	session.reset_run()
+
+
+func _on_next_pressed() -> void:
+	sfx.play("tap")
+	session.open_next_mission()
+
+
+# ----------------------------------------------------------- feedback and hints --
+
+func _show_feedback(what: String, which: String, try_this: String, tint: Color) -> void:
+	_what_label.text = what
+	_which_label.text = which
+	_which_label.visible = not which.is_empty()
+	_try_label.text = try_this
+	_try_label.visible = not try_this.is_empty()
+	_feedback_panel.add_theme_stylebox_override("panel", GameTheme.box(GameTheme.PANEL, tint, 3))
+	_feedback_panel.visible = true
+
+
+func _clear_feedback() -> void:
+	_feedback_panel.visible = false
+	_hint_label.visible = false
+	_hint_label.text = ""
+
+
+func _on_edit_refused(text: String) -> void:
+	if not text.is_empty():
+		_show_feedback(text, "", "", GameTheme.BAD)
+
+
+func _on_hint_pressed() -> void:
+	if session.is_running():
+		return
+	sfx.play("hint")
+	session.request_hint()
+
+
+func _on_hint_given(hint: Hint, text: String) -> void:
+	_hint_label.text = text
+	_hint_label.visible = not text.is_empty()
+	_clear_glow()
+	match hint.action.type:
+		HintAction.Type.PALETTE_BLOCK:
+			_glow_palette_type = hint.action.block_type
+		HintAction.Type.PROGRAM_BLOCK:
+			_glow_block_id = hint.action.block_id
+		HintAction.Type.RUN_BUTTON:
+			_glow_run = true
+
+
+func _clear_glow() -> void:
+	_glow_block_id = ""
+	_glow_palette_type = ""
+	_glow_run = false
+	for control: Control in _glowing:
+		if is_instance_valid(control):
+			control.modulate = Color.WHITE
+	_glowing.clear()
+
+
+# ----------------------------------------------------------------------- sound --
+
+func _on_sound_pressed() -> void:
+	sfx.muted = not sfx.muted
+	_update_sound_button()
+	sfx.play("tap")
+
+
+func _update_sound_button() -> void:
+	_sound_button.text = _t("ui.sound_off") if sfx.muted else _t("ui.sound_on")
+
+
+# --------------------------------------------------------------------- per frame --
+
+func _process(delta: float) -> void:
+	if session == null or session.get_mission() == null:
+		return
+	_time += delta
+	var pulse: float = 0.5 + 0.5 * sin(_time * 7.0)
+	var targets: Array[Control] = []
+	if not _glow_block_id.is_empty() and _chips.has(_glow_block_id):
+		targets.append(_chips[_glow_block_id])
+	if not _glow_palette_type.is_empty() and _palette_buttons.has(_glow_palette_type):
+		targets.append(_palette_buttons[_glow_palette_type])
+	if _glow_run:
+		targets.append(_run_button)
+	if session.should_pulse() and not session.is_running():
+		targets.append(_hint_button)
+	for control: Control in _glowing:
+		if is_instance_valid(control) and not targets.has(control):
+			control.modulate = Color.WHITE
+	for control: Control in targets:
+		control.modulate = Color(1.0 + 0.55 * pulse, 1.0 + 0.45 * pulse, 1.0 + 0.2 * pulse)
+	_glowing = targets
+
+	var kernel: SimKernel = session.get_kernel()
+	if kernel != null and kernel.get_grid() != null and session.is_running():
+		var wheels: Vector2 = kernel.get_wheel_speeds()
+		sfx.set_motor(maxf(absf(wheels.x), absf(wheels.y)))
+		var collected: bool = kernel.is_bonus_collected()
+		if collected and not _bolt_seen:
+			sfx.play("bolt")
+		_bolt_seen = collected
+	elif sfx != null and sfx.is_motor_on():
+		sfx.stop_motor()
+
+
+# ------------------------------------------------------------------- safe area --
+
+## Keeps the interface clear of camera cut-outs and rounded corners.
+func _apply_safe_margins() -> void:
+	var margin: int = MARGIN
+	var left: int = margin
+	var right: int = margin
+	var top: int = margin
+	var bottom: int = margin
+	var window: Vector2i = DisplayServer.window_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	if window.x > 0 and screen.x > 0 and safe.size.x > 0 and safe.size.x < screen.x + 1:
+		var scale_x: float = get_viewport_rect().size.x / float(window.x)
+		var scale_y: float = get_viewport_rect().size.y / float(window.y)
+		left = maxi(margin, int(safe.position.x * scale_x))
+		right = maxi(margin, int((screen.x - safe.end.x) * scale_x))
+		top = maxi(margin, int(safe.position.y * scale_y))
+		bottom = maxi(margin, int((screen.y - safe.end.y) * scale_y))
+	_margin_box.add_theme_constant_override("margin_left", left)
+	_margin_box.add_theme_constant_override("margin_right", right)
+	_margin_box.add_theme_constant_override("margin_top", top)
+	_margin_box.add_theme_constant_override("margin_bottom", bottom)
+
+
+# ---------------------------------------------------------------- for tests --
+
+func get_yard_view() -> YardView:
+	return _yard
+
+
+func get_run_button() -> Button:
+	return _run_button
+
+
+func get_reset_button() -> Button:
+	return _reset_button
+
+
+func get_hint_button() -> Button:
+	return _hint_button
+
+
+func get_undo_button() -> Button:
+	return _undo_button
+
+
+func get_delete_button() -> Button:
+	return _delete_button
+
+
+func get_clear_button() -> Button:
+	return _clear_button
+
+
+func get_speed_button() -> Button:
+	return _speed_button
+
+
+func get_sound_button() -> Button:
+	return _sound_button
+
+
+func get_next_button() -> Button:
+	return _next_button
+
+
+func get_again_button() -> Button:
+	return _again_button
+
+
+func get_mission_button(index: int) -> Button:
+	return _mission_buttons[index]
+
+
+func get_palette_button(block_type: String) -> Button:
+	return _palette_buttons.get(block_type, null)
+
+
+func get_palette_types() -> Array[String]:
+	var types: Array[String] = []
+	for key: Variant in _palette_buttons.keys():
+		types.append(String(key))
+	return types
+
+
+func get_chip(block_id: String) -> Button:
+	return _chips.get(block_id, null)
+
+
+func get_chip_count() -> int:
+	return _chips.size()
+
+
+func get_title_text() -> String:
+	return _title_label.text
+
+
+func get_feedback_lines() -> PackedStringArray:
+	if not _feedback_panel.visible:
+		return PackedStringArray()
+	var lines := PackedStringArray([_what_label.text])
+	if _which_label.visible:
+		lines.append(_which_label.text)
+	if _try_label.visible:
+		lines.append(_try_label.text)
+	return lines
+
+
+func get_hint_text() -> String:
+	return _hint_label.text if _hint_label.visible else ""
+
+
+func is_result_visible() -> bool:
+	return _overlay_layer.visible
+
+
+func get_result_stars_earned() -> int:
+	var earned: int = 0
+	for icon: Node in _result_stars.get_children():
+		if (icon as StarIcon).earned:
+			earned += 1
+	return earned
+
+
+func get_mission_stars_earned(index: int) -> int:
+	var earned: int = 0
+	for icon: Node in _mission_stars[index].get_children():
+		if (icon as StarIcon).earned:
+			earned += 1
+	return earned
+
+
+func get_glow_block_id() -> String:
+	return _glow_block_id
+
+
+func get_glow_palette_type() -> String:
+	return _glow_palette_type
+
+
+func is_run_glowing() -> bool:
+	return _glow_run

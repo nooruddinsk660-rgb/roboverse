@@ -213,3 +213,36 @@ func test_every_rendered_message_for_every_situation_is_clean() -> void:
 					var sentence: String = hint.render(_text)
 					assert_ne(sentence, "", "%s/%d/%d/%s" % [mission_id, situation, level, suggested])
 					assert_false(sentence.contains("{"), sentence)
+
+
+# ------------------------------------------------------------- interface labels --
+
+func _ui_keys() -> Array[String]:
+	var keys: Array[String] = []
+	for key: Variant in _text.keys():
+		if String(key).begins_with("ui."):
+			keys.append(String(key))
+	return keys
+
+
+func test_the_interface_has_labels_to_check() -> void:
+	assert_gte(_ui_keys().size(), 18)
+
+
+func test_interface_labels_are_short_and_plain() -> void:
+	for key: String in _ui_keys():
+		var filled: String = _text.format(key, {"used": 12, "limit": 64})
+		assert_lte(filled.length(), 40, "%s is short enough for a button: %s" % [key, filled])
+		assert_false(filled.contains("{"), key)
+		assert_false(filled.contains("_"), key)
+		assert_eq(filled, filled.strip_edges(), key)
+		for word: String in _words(filled):
+			assert_lte(word.length(), MAX_WORD_LETTERS, "%s: %s" % [key, word])
+			assert_false(FORBIDDEN.has(word.to_lower()), "%s uses a discouraging word: %s" % [key, word])
+
+
+func test_every_interface_label_the_screen_needs_exists() -> void:
+	for key: String in ["ui.blocks", "ui.program", "ui.blocks_used", "ui.empty_program", "ui.run", "ui.running",
+			"ui.reset", "ui.hint", "ui.undo", "ui.delete", "ui.clear", "ui.speed_1", "ui.speed_2", "ui.sound_on",
+			"ui.sound_off", "ui.next", "ui.again", "ui.complete", "ui.add_inside", "ui.times"]:
+		assert_true(_text.has(key), key)

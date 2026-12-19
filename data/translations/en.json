@@ -135,5 +135,26 @@
   "hint.w1_m4_repeat_the_steps.try_repeat.1": "Look at the stairs. The same steps happen again and again!",
   "hint.w1_m5_workshop_delivery.try_repeat.1": "Long walls mean long walks. Repeat can save lots of blocks!",
   "hint.w1_m5_workshop_delivery.bumped.1": "Plan the whole trip first. Where does Pip need to turn?",
-  "hint.w1_m5_workshop_delivery.stopped_short.1": "Pip is close! Look at where it stopped and plan the rest."
+  "hint.w1_m5_workshop_delivery.stopped_short.1": "Pip is close! Look at where it stopped and plan the rest.",
+
+  "ui.blocks": "Blocks",
+  "ui.program": "Pip's program",
+  "ui.blocks_used": "{used} of {limit} blocks",
+  "ui.empty_program": "Tap a block above to add it.",
+  "ui.run": "Run",
+  "ui.running": "Running...",
+  "ui.reset": "Reset",
+  "ui.hint": "Hint",
+  "ui.undo": "Undo",
+  "ui.delete": "Delete",
+  "ui.clear": "Clear",
+  "ui.speed_1": "Speed 1x",
+  "ui.speed_2": "Speed 2x",
+  "ui.sound_on": "Sound on",
+  "ui.sound_off": "Sound off",
+  "ui.next": "Next mission",
+  "ui.again": "Play again",
+  "ui.complete": "Mission complete!",
+  "ui.add_inside": "Blocks go inside this Repeat",
+  "ui.times": "times"
 }
