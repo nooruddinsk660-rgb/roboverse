@@ -65,7 +65,7 @@ func test_placeholders_ignore_things_that_are_not_names() -> void:
 func test_every_placeholder_the_text_table_uses_is_one_the_game_fills() -> void:
 	var table: Translations = Translations.load_file("res://data/translations/en.json").table
 	var allowed: PackedStringArray = PackedStringArray(
-			["instruction", "block", "pass", "total", "suggested", "par", "min", "max", "limit"])
+			["instruction", "block", "pass", "total", "suggested", "par", "min", "max", "limit", "used"])
 	for key: Variant in table.keys():
 		for name: String in Translations.placeholders_in(table.text(key)):
 			assert_true(allowed.has(name), "%s uses unknown placeholder {%s}" % [key, name])

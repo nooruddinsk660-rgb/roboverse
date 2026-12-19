@@ -8,7 +8,7 @@ config_version=5
 
 config/name="RoboVerse: Little Engineers"
 config/features=PackedStringArray("4.7")
-run/main_scene="res://scenes/devcheck/device_check.tscn"
+run/main_scene="res://scenes/game/game_screen.tscn"
 
 [display]
 
@@ -29,5 +29,7 @@ common/max_physics_steps_per_frame=8
 
 [rendering]
 
-renderer/rendering_method="mobile"
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+
 textures/vram_compression/import_etc2_astc=true

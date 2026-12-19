@@ -17,6 +17,8 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 | Feedback and hints | `test_run_facts.gd`, `test_hint_*.gd`, `test_run_feedback.gd`, `test_edit_and_star_feedback.gd` | the facts a run records, hint choice and levels, the pulse, failure sentences, refusal priority, star lines |
 | Feedback model check | `tests/simulation/test_feedback_model_check.gd`, `tests/support/plain_replay.gd` | on 500 random runs the failing instruction number, loop pass, goal passes and message kind equal an independent plain replay; every suggested block is a true shortest-route step; a child who only follows level-2 hints solves Missions 1 to 3 from 360+ starting programs and builds exactly the shortest route from nothing |
 | Child text | `tests/missions/test_feedback_content.gd` | every case has words; sentences, words and tone follow the language rules; no technical token reaches a child |
+| 3D, game and sound | `test_mesh_kit.gd`, `test_yard_builder.gd`, `test_pip_model.gd`, `test_yard_view.gd`, `test_game_session.gd`, `test_game_screen.gd`, `test_sfx.gd` | face direction and winding, draw-call and triangle budgets, Pip's heading and wheel direction, the whole map in view on five screen shapes, the screen driven by button taps (build, run, win, bump, hint, pulse, lock while running), sounds as numbers |
+| Looked at | `tools/screenshot.gd`, `tools/shot_yard.gd`, `tools/shot_play.gd`, `docs/screenshots/` | real rendered pictures of the screens (software GL, so no speed information) |
 | Fuzz / hostile input | `test_program_parser.gd`, `test_program_model_check.gd` | 500 seeded mutated programs, 200,000-block lists, cyclic data: no crash, bounded time, invalid never runs |
 | Mutation check | `tools/mutation_check.py` | the tests above fail when real bugs are injected (see below) |
 
@@ -30,7 +32,7 @@ Run everything: `GODOT=/path/to/godot tools/run_tests.sh` (headless, GUT 9.7.1, 
 
 ## Mutation check
 
-`tools/mutation_check.py` injects 118 known bugs (the last 66 target hints, route finding, scoring facts and feedback) (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
+`tools/mutation_check.py` injects 142 known bugs (66 target hints, route finding, scoring facts and feedback; 24 target the 3D view, the game session, the screen and the sounds) (off-by-one repeat bound, cap at 501, ignored whitelist, duplicate ids accepted, kernel configured before validation, undo forgetting the selection, ids reused after delete, a Repeat movable into a Repeat, ...) one at a time into a throwaway copy and runs the full suite. A mutant counts as killed if any test fails, the run crashes, or it hangs. Always run it on a copy: it edits files in place.
 
 ## Not covered yet
 

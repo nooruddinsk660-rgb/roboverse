@@ -12,6 +12,15 @@
 - `docs/ROADMAP.md`, decisions D46 to D57, `docs/reports/M2_HINTS_AND_FEEDBACK.md`.
 - 206 more tests and 66 more mutants (118 in total).
 
+### Added (first playable 3D build)
+- All five missions playable in 3D: wooden yard, steel walls, goal flag, spinning bolt, Pip with spinning wheels (`scripts/presentation/`).
+- Game screen with palette, numbered program with Repeat, Run/Reset/Speed/Undo/Delete/Clear/Hint, kind feedback, mission-complete panel with stars (`scenes/game/`, `scripts/game/`).
+- Generated sounds and a motor hum with a mute button (`scripts/audio/`).
+- 154 more tests (1,020 in total), 24 more mutants (142 in total), screenshots in `docs/screenshots/`, decisions D60 to D65, `docs/reports/PHASE0_PLAYABLE_BUILD.md`.
+
+### Changed
+- Main scene is now the game screen (the build check screen stays in the project). Renderer is Compatibility on all platforms.
+
 ### Added (Phase 0: Android build)
 - `.github/workflows/android-debug.yml` (builds a debug APK on GitHub), `tools/android/export_presets.cfg.template`, and a build check screen (`scenes/devcheck/`) as the main scene; 5 more tests (877 in total). Not yet run on GitHub or on a phone. See `docs/reports/PHASE0_ANDROID_BUILD.md`.
 
