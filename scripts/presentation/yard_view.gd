@@ -9,12 +9,14 @@ extends Node3D
 const PITCH_DEG: float = 64.0
 const FOV_DEG: float = 30.0
 const FIT_MARGIN: float = 0.06
+const NEAR: float = 0.5
 
 var _yard: Yard = null
 var _pip: PipModel = null
 var _camera: Camera3D = null
 var _kernel: SimKernel = null
-var _view_size: Vector2 = Vector2(1280, 720)
+var _screen_size: Vector2 = Vector2(1280, 720)
+var _region: Rect2 = Rect2(Vector2.ZERO, Vector2(1280, 720))
 var _time: float = 0.0
 var _wobble: float = 0.0
 var _bolt_was_there: bool = true
@@ -26,8 +28,14 @@ func _init() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "Camera"
 	_camera.fov = FOV_DEG
-	_camera.near = 0.5
+	_camera.near = NEAR
 	_camera.far = 80.0
+	# A frustum camera lets the picture sit in just part of the screen (beside the
+	# controls) while the 3D is drawn straight into the main window. Drawing into a
+	# separate sub-window is what failed on the first phone.
+	_camera.projection = Camera3D.PROJECTION_FRUSTUM
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_camera.size = 2.0 * NEAR * tan(deg_to_rad(FOV_DEG) * 0.5)
 	_camera.current = true
 	add_child(_camera)
 	_add_environment()
@@ -55,9 +63,21 @@ func bind_kernel(kernel: SimKernel) -> void:
 	_kernel = kernel
 
 
+## The picture fills the whole view.
 func set_view_size(size: Vector2) -> void:
-	_view_size = size
+	set_screen_region(size, Rect2(Vector2.ZERO, size))
+
+
+## The window is `screen_size` (canvas units) and the picture must sit inside
+## `region` (also canvas units), for example the area left of the control panel.
+func set_screen_region(screen_size: Vector2, region: Rect2) -> void:
+	_screen_size = screen_size
+	_region = region
 	refit()
+
+
+func get_region() -> Rect2:
+	return _region
 
 
 func get_pip() -> PipModel:
@@ -77,51 +97,77 @@ func wobble() -> void:
 	_wobble = 1.0
 
 
-## Moves the camera so the whole map is visible with a margin.
+## Moves the camera so the whole map is visible inside the picture region, with a margin.
 func refit() -> void:
-	if _yard == null:
+	if _yard == null or _screen_size.x < 1.0 or _screen_size.y < 1.0:
 		return
-	var aspect: float = maxf(_view_size.x, 1.0) / maxf(_view_size.y, 1.0)
 	var centre: Vector3 = _yard.get_centre()
-	var distance: float = fit_distance(_yard.get_frame_points(), centre, PITCH_DEG, FOV_DEG, aspect, FIT_MARGIN)
+	var fit: Dictionary = fit_region(_yard.get_frame_points(), centre, PITCH_DEG, FOV_DEG, _screen_size, _region, FIT_MARGIN)
 	var pitch: float = deg_to_rad(PITCH_DEG)
-	var offset := Vector3(0.0, sin(pitch), cos(pitch)) * distance
+	var offset := Vector3(0.0, sin(pitch), cos(pitch)) * float(fit["distance"])
 	_camera.look_at_from_position(centre + offset, centre, Vector3.UP)
+	var shift: Vector2 = fit["shift"]
+	_camera.frustum_offset = shift * NEAR
 
 
-## The smallest camera distance (looking at `centre` from the south, tilted by
-## `pitch_deg`) at which every point lands inside the screen with `margin` to
-## spare. Pure maths, so tests can check it without drawing anything.
-static func fit_distance(points: Array[Vector3], centre: Vector3, pitch_deg: float, fov_deg: float,
-		aspect: float, margin: float) -> float:
+## Camera placement for a picture that must fit inside `region` of a window of
+## `screen_size` (both in the same units). Returns {distance, shift}: how far back
+## the camera sits (looking at `centre` from the south, tilted by `pitch_deg`), and
+## the sideways/vertical shift of the view (in tangent units) that centres the map
+## in the region. Pure maths, so tests can check it without drawing anything.
+static func fit_region(points: Array[Vector3], centre: Vector3, pitch_deg: float, fov_deg: float,
+		screen_size: Vector2, region: Rect2, margin: float) -> Dictionary:
+	var aspect: float = screen_size.x / maxf(screen_size.y, 1.0)
+	var tan_half: float = tan(deg_to_rad(fov_deg) * 0.5)
+	# The region as a box in normalised screen coordinates (-1..1, y up), then shrunk by the margin.
+	var left: float = 2.0 * region.position.x / screen_size.x - 1.0
+	var right: float = 2.0 * region.end.x / screen_size.x - 1.0
+	var top: float = 1.0 - 2.0 * region.position.y / screen_size.y
+	var bottom: float = 1.0 - 2.0 * region.end.y / screen_size.y
+	var box_w: float = (right - left) * (1.0 - 2.0 * margin)
+	var box_h: float = (top - bottom) * (1.0 - 2.0 * margin)
+	var centre_x: float = (left + right) * 0.5
+	var centre_y: float = (top + bottom) * 0.5
+
 	var low: float = 1.0
 	var high: float = 400.0
 	for _i: int in 40:
 		var middle: float = (low + high) * 0.5
-		if _all_inside(points, centre, pitch_deg, fov_deg, aspect, margin, middle):
+		var extent: Rect2 = _tangent_extent(points, centre, pitch_deg, middle)
+		if extent.size.x / (tan_half * aspect) <= box_w and extent.size.y / tan_half <= box_h:
 			high = middle
 		else:
 			low = middle
-	return high
+	var extent: Rect2 = _tangent_extent(points, centre, pitch_deg, high)
+	var middle_point: Vector2 = extent.get_center()
+	var shift := Vector2(middle_point.x - centre_x * tan_half * aspect, middle_point.y - centre_y * tan_half)
+	return {"distance": high, "shift": shift}
 
 
-static func _all_inside(points: Array[Vector3], centre: Vector3, pitch_deg: float, fov_deg: float,
-		aspect: float, margin: float, distance: float) -> bool:
+## The bounding box of the points in tangent space (x/depth, y/depth) as seen from a
+## camera `distance` away. Points behind the camera give an enormous box.
+static func _tangent_extent(points: Array[Vector3], centre: Vector3, pitch_deg: float, distance: float) -> Rect2:
 	var pitch: float = deg_to_rad(pitch_deg)
 	var position: Vector3 = centre + Vector3(0.0, sin(pitch), cos(pitch)) * distance
-	var basis: Basis = Basis.looking_at(centre - position, Vector3.UP)
-	var inverse: Basis = basis.transposed()
-	var tan_half: float = tan(deg_to_rad(fov_deg) * 0.5)
+	var inverse: Basis = Basis.looking_at(centre - position, Vector3.UP).transposed()
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
 	for point: Vector3 in points:
 		var local: Vector3 = inverse * (point - position)
 		var depth: float = -local.z
 		if depth <= 0.1:
-			return false
-		var ndc_x: float = local.x / (depth * tan_half * aspect)
-		var ndc_y: float = local.y / (depth * tan_half)
-		if absf(ndc_x) > 1.0 - margin or absf(ndc_y) > 1.0 - margin:
-			return false
-	return true
+			return Rect2(Vector2.ZERO, Vector2(1.0e9, 1.0e9))
+		var tangent := Vector2(local.x / depth, local.y / depth)
+		low = low.min(tangent)
+		high = high.max(tangent)
+	return Rect2(low, high - low)
+
+
+## The smallest camera distance for a picture that fills a whole screen of the given shape.
+static func fit_distance(points: Array[Vector3], centre: Vector3, pitch_deg: float, fov_deg: float,
+		aspect: float, margin: float) -> float:
+	var screen := Vector2(aspect * 1000.0, 1000.0)
+	return fit_region(points, centre, pitch_deg, fov_deg, screen, Rect2(Vector2.ZERO, screen), margin)["distance"]
 
 
 func _process(delta: float) -> void:
@@ -159,21 +205,17 @@ func _update_bolt(delta: float) -> void:
 
 
 func _add_environment() -> void:
+	# Deliberately plain: a flat background and flat ambient light. A sky with
+	# reflections is lovely but needs extra graphics features, and the first phone
+	# test showed an empty picture. Simple things first; richer lighting later,
+	# switched on only where the self-check proves it works.
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Look.BACKDROP
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("9db8d8")
-	sky_material.sky_horizon_color = Color("f4e4cc")
-	sky_material.ground_horizon_color = Color("f4e4cc")
-	sky_material.ground_bottom_color = Color("6b5a4a")
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.62
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("dfe8f5")
+	environment.ambient_light_energy = 0.8
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var world := WorldEnvironment.new()
 	world.name = "Environment"
 	world.environment = environment
@@ -185,6 +227,6 @@ func _add_lights() -> void:
 	sun.name = "Sun"
 	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-32.0), 0.0)
 	sun.light_color = Color("fff1d6")
-	sun.light_energy = 0.95
+	sun.light_energy = 1.0
 	sun.shadow_enabled = false
 	add_child(sun)

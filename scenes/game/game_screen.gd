@@ -14,7 +14,10 @@ var session: GameSession = null
 var sfx: SfxPlayer = null
 
 var _yard: YardView = null
-var _view_container: SubViewportContainer = null
+var _flat: FlatYardView = null
+var _diag_panel: PanelContainer = null
+var _diag_label: Label = null
+var _info_button: Button = null
 var _title_label: Label = null
 var _task_label: Label = null
 var _mission_buttons: Array[Button] = []
@@ -57,9 +60,22 @@ var _glow_palette_type: String = ""
 var _glow_run: bool = false
 var _glowing: Array[Control] = []
 
+## "3d" (the real picture) or "flat" (the 2D fallback). The game switches to "flat"
+## by itself if it sees an empty 3D picture; see [method _run_probe].
+var render_mode: String = "3d"
+## Switched off in tests that run without a display.
+var probe_enabled: bool = true
+var _probe_frames: int = 0
+var _probe_busy: bool = false
+var _probe_blank: int = 0
+var _probe_healthy: bool = false
+var _probe_log: PackedStringArray = PackedStringArray()
+var _flat_reason: String = ""
+
 
 func _ready() -> void:
 	theme = GameTheme.build()
+	probe_enabled = DisplayServer.get_name() != "headless"
 	if session == null:
 		session = GameSession.create_default()
 	if session == null:
@@ -76,6 +92,7 @@ func _ready() -> void:
 	session.run_reset.connect(_on_run_reset)
 	session.hint_given.connect(_on_hint_given)
 	get_viewport().size_changed.connect(_apply_safe_margins)
+	get_viewport().size_changed.connect(_update_region_later)
 	_apply_safe_margins()
 	session.open_mission(session.get_mission_ids()[0])
 
@@ -88,10 +105,11 @@ func _t(key: String) -> String:
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var backdrop := ColorRect.new()
-	backdrop.color = Look.BACKDROP
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(backdrop)
+	# The 3D yard is drawn straight into the main window, behind the controls (a
+	# separate sub-window for it is what came out blank on the first phone). The
+	# area where the picture shows is left transparent, so the 3D is visible there.
+	_yard = YardView.new()
+	add_child(_yard)
 
 	_margin_box = MarginContainer.new()
 	_margin_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -106,8 +124,14 @@ func _build_ui() -> void:
 	left.size_flags_stretch_ratio = 1.55
 	left.add_theme_constant_override("separation", 8)
 	main.add_child(left)
-	_build_top_bar(left)
-	_build_view(left)
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", GameTheme.box(Look.BACKDROP, Look.BACKDROP, 0, 0))
+	left.add_child(header)
+	var header_box := VBoxContainer.new()
+	header_box.add_theme_constant_override("separation", 8)
+	header.add_child(header_box)
+	_build_top_bar(header_box)
+	_build_view(left, header_box)
 
 	var side := PanelContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -143,6 +167,11 @@ func _build_top_bar(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(spacer)
+	_info_button = Button.new()
+	_info_button.text = "i"
+	_info_button.custom_minimum_size = Vector2(64, 60)
+	_info_button.pressed.connect(_on_info_pressed)
+	bar.add_child(_info_button)
 	_sound_button = Button.new()
 	_sound_button.custom_minimum_size = Vector2(150, 60)
 	_sound_button.pressed.connect(_on_sound_pressed)
@@ -150,11 +179,11 @@ func _build_top_bar(parent: Control) -> void:
 	_update_sound_button()
 
 
-func _build_view(parent: Control) -> void:
+func _build_view(parent: Control, header: Control) -> void:
 	# Mission name and task sit ABOVE the picture, so they never hide part of the yard.
 	var title_panel := PanelContainer.new()
 	title_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.13, 0.17, 0.23), GameTheme.PANEL_EDGE))
-	parent.add_child(title_panel)
+	header.add_child(title_panel)
 	var title_box := HBoxContainer.new()
 	title_box.add_theme_constant_override("separation", 14)
 	title_panel.add_child(title_box)
@@ -169,26 +198,27 @@ func _build_view(parent: Control) -> void:
 	_task_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_box.add_child(_task_label)
 
+	# The picture area: transparent (the 3D shows through) unless the flat fallback is on.
 	var holder := Control.new()
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	holder.clip_contents = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(holder)
 	_view_holder = holder
+	_flat = FlatYardView.new()
+	_flat.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flat.visible = false
+	holder.add_child(_flat)
+	holder.resized.connect(_update_region)
 
-	_view_container = SubViewportContainer.new()
-	_view_container.stretch = true
-	_view_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_view_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(_view_container)
-	var viewport := SubViewport.new()
-	viewport.own_world_3d = true
-	viewport.msaa_3d = Viewport.MSAA_2X
-	viewport.handle_input_locally = false
-	_view_container.add_child(viewport)
-	_yard = YardView.new()
-	viewport.add_child(_yard)
-	_view_container.resized.connect(_on_view_resized)
+	_diag_panel = PanelContainer.new()
+	_diag_panel.visible = false
+	_diag_panel.position = Vector2(8, 8)
+	_diag_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.05, 0.07, 0.1, 0.93), GameTheme.PANEL_EDGE))
+	_diag_label = Label.new()
+	_diag_label.add_theme_font_size_override("font_size", 17)
+	_diag_panel.add_child(_diag_label)
+	holder.add_child(_diag_panel)
 
 
 func _build_side(side: PanelContainer) -> void:
@@ -359,7 +389,9 @@ func _on_mission_opened(_mission_id: String) -> void:
 	var mission: MissionDefinition = session.get_mission()
 	_yard.show_mission(mission.grid, mission.start_heading)
 	_yard.bind_kernel(session.get_kernel())
-	_yard.set_view_size(_view_container.size)
+	_flat.show_mission(mission.grid, mission.start_heading)
+	_flat.bind_kernel(session.get_kernel())
+	_update_region()
 	var editor: ProgramEditor = session.get_editor()
 	editor.selection_changed.connect(_on_selection_changed)
 	editor.history_changed.connect(_on_history_changed)
@@ -403,9 +435,19 @@ func _rebuild_palette() -> void:
 		_palette_buttons[entry.type] = button
 
 
-func _on_view_resized() -> void:
-	if _yard != null:
-		_yard.set_view_size(_view_container.size)
+## Tells the 3D camera where on the screen the picture may appear.
+func _update_region() -> void:
+	if _yard == null or _view_holder == null:
+		return
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var region: Rect2 = _view_holder.get_global_rect()
+	if region.size.x < 8.0 or region.size.y < 8.0:
+		return
+	_yard.set_screen_region(screen, region)
+
+
+func _update_region_later() -> void:
+	_update_region.call_deferred()
 
 
 # ----------------------------------------------------------------- the program --
@@ -606,6 +648,7 @@ func _on_run_finished(report: RunReport) -> void:
 			or kind == FeedbackMessage.Kind.BUMP_AFTER_GOAL:
 		sfx.play("bump")
 		_yard.wobble()
+		_flat.wobble()
 	else:
 		sfx.play("nope")
 	_show_feedback(report.lines.what, report.lines.which, report.lines.try_this, GameTheme.WARN)
@@ -728,6 +771,10 @@ func _process(delta: float) -> void:
 	if session == null or session.get_mission() == null:
 		return
 	_time += delta
+	_probe_frames += 1
+	if probe_enabled and render_mode == "3d" and not _probe_healthy and not _probe_busy \
+			and (_probe_frames == 30 or _probe_frames == 70 or _probe_frames == 130):
+		_run_probe()
 	var pulse: float = 0.5 + 0.5 * sin(_time * 7.0)
 	var targets: Array[Control] = []
 	if not _glow_block_id.is_empty() and _chips.has(_glow_block_id):
@@ -900,3 +947,92 @@ func get_glow_palette_type() -> String:
 
 func is_run_glowing() -> bool:
 	return _glow_run
+
+
+# ----------------------------------------------- the picture self-check and info --
+
+## Looks at what is really on screen. If the 3D picture area shows nothing but the
+## plain background twice in a row, switches to the flat fallback.
+func _run_probe() -> void:
+	_probe_busy = true
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	var fraction: float = RenderProbe.visible_fraction(image, _view_holder.get_global_rect(),
+			get_viewport().get_visible_rect().size, Look.BACKDROP)
+	_probe_busy = false
+	apply_probe_result(fraction)
+
+
+## Acts on one picture check: `fraction` is how much of the picture area showed
+## scene (see RenderProbe), or a negative number when the screen could not be read.
+## A healthy picture stops the checks; a blank picture twice switches to the flat view.
+func apply_probe_result(fraction: float) -> void:
+	_probe_log.append("Picture check %d: %s" % [_probe_log.size() + 1,
+			"could not read the screen" if fraction < 0.0 else "%d%% of the picture area shows scene" % int(fraction * 100.0)])
+	if fraction < 0.0 or _probe_healthy:
+		return
+	if RenderProbe.is_healthy(fraction):
+		_probe_healthy = true
+		return
+	_probe_blank += 1
+	if _probe_blank >= 2:
+		use_flat_view("the 3D picture was blank (%d checks)" % _probe_blank)
+
+
+## Shows the flat 2D picture instead of the 3D one.
+func use_flat_view(reason: String) -> void:
+	render_mode = "flat"
+	_flat_reason = reason
+	_yard.visible = false
+	_flat.visible = true
+	var mission: MissionDefinition = session.get_mission()
+	if mission != null:
+		_flat.show_mission(mission.grid, mission.start_heading)
+		_flat.bind_kernel(session.get_kernel())
+
+
+## Back to the 3D picture (used by tests and the info panel).
+func use_3d_view() -> void:
+	render_mode = "3d"
+	_flat_reason = ""
+	_yard.visible = true
+	_flat.visible = false
+	_update_region()
+
+
+func _on_info_pressed() -> void:
+	sfx.play("tap")
+	_diag_panel.visible = not _diag_panel.visible
+	if _diag_panel.visible:
+		_diag_label.text = "\n".join(get_info_lines())
+
+
+func get_info_lines() -> PackedStringArray:
+	var extra := PackedStringArray()
+	extra.append("Picture: %s%s" % [render_mode, "" if _flat_reason.is_empty() else " (%s)" % _flat_reason])
+	extra.append_array(_probe_log)
+	var camera: Camera3D = _yard.get_camera()
+	extra.append("Camera: at %s, size %.2f, offset %s" % [str(camera.position.snapped(Vector3(0.01, 0.01, 0.01))), camera.size, str(camera.frustum_offset.snapped(Vector2(0.001, 0.001)))])
+	extra.append("Picture area: %s of %s" % [str(_view_holder.get_global_rect()), str(get_viewport().get_visible_rect().size)])
+	extra.append("3D nodes: %d meshes" % _yard.find_children("*", "MeshInstance3D", true, false).size())
+	return DeviceInfo.lines(extra)
+
+
+func get_render_mode() -> String:
+	return render_mode
+
+
+func get_flat_view() -> FlatYardView:
+	return _flat
+
+
+func get_info_button() -> Button:
+	return _info_button
+
+
+func is_info_visible() -> bool:
+	return _diag_panel.visible
+
+
+func get_probe_log() -> PackedStringArray:
+	return _probe_log

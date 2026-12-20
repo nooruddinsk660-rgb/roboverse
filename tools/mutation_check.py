@@ -167,6 +167,19 @@ MUTANTS = [
  ('audio: muted player still plays', 'scripts/audio/sfx_player.gd', '\tif muted or sound == "motor" or not _players.has(sound):', '\tif sound == "motor" or not _players.has(sound):'),
  ('audio: motor does not loop', 'scripts/audio/sfx.gd', '\tstream.loop_mode = AudioStreamWAV.LOOP_FORWARD', '\tstream.loop_mode = AudioStreamWAV.LOOP_DISABLED'),
  ('audio: motor far too loud', 'scripts/audio/sfx.gd', 'out.append((hum + whirr) * 0.22)', 'out.append((hum + whirr) * 0.9)'),
+ ('picture check: only one colour channel compared', 'scripts/presentation/render_probe.gd', 'return absf(a.r - b.r) > tolerance or absf(a.g - b.g) > tolerance or absf(a.b - b.b) > tolerance', 'return absf(a.r - b.r) > tolerance'),
+ ('picture check: ignores a denser screen', 'scripts/presentation/render_probe.gd', 'var scale := Vector2(image.get_width() / canvas_size.x, image.get_height() / canvas_size.y)', 'var scale := Vector2.ONE'),
+ ('picture check: health threshold off by one', 'scripts/presentation/render_probe.gd', 'return fraction >= minimum', 'return fraction > minimum'),
+ ('fallback: switches after one blank check', 'scenes/game/game_screen.gd', '\tif _probe_blank >= 2:', '\tif _probe_blank >= 1:'),
+ ('fallback: a healthy picture is not remembered', 'scenes/game/game_screen.gd', '\tif fraction < 0.0 or _probe_healthy:', '\tif fraction < 0.0:'),
+ ('fallback: 3D not hidden when the flat view takes over', 'scenes/game/game_screen.gd', '\t_yard.visible = false\n\t_flat.visible = true\n\tvar mission', '\t_flat.visible = true\n\tvar mission'),
+ ('fallback: camera not told the picture area', 'scenes/game/game_screen.gd', '\t_yard.set_screen_region(screen, region)', '\t_yard.set_view_size(screen)'),
+ ('camera: map not centred in the picture area', 'scripts/presentation/yard_view.gd', '\tvar shift := Vector2(middle_point.x - centre_x * tan_half * aspect, middle_point.y - centre_y * tan_half)', '\tvar shift := Vector2.ZERO'),
+ ('camera: margin ignored', 'scripts/presentation/yard_view.gd', '\tvar box_w: float = (right - left) * (1.0 - 2.0 * margin)', '\tvar box_w: float = (right - left)'),
+ ('camera: screen shape ignored', 'scripts/presentation/yard_view.gd', 'if extent.size.x / (tan_half * aspect) <= box_w and extent.size.y / tan_half <= box_h:', 'if extent.size.x / tan_half <= box_w and extent.size.y / tan_half <= box_h:'),
+ ('scene: reflections switched back on', 'scripts/presentation/yard_view.gd', '\tenvironment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED', '\tenvironment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY'),
+ ('flat view: tiles too big for the area', 'scripts/presentation/flat_yard_view.gd', '\tvar tile: float = minf(area.x / (columns + 1.2), area.y / (rows + 1.2))', '\tvar tile: float = maxf(area.x / (columns + 1.2), area.y / (rows + 1.2))'),
+ ('flat view: tile centre off by half a tile', 'scripts/presentation/flat_yard_view.gd', '\treturn origin + (Vector2(x, y) + Vector2(0.5, 0.5)) * tile', '\treturn origin + Vector2(x, y) * tile'),
 ]
 
 def git_dirty():

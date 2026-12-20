@@ -412,3 +412,122 @@ func test_the_five_mission_buttons_switch_missions() -> void:
 		await _open(index)
 		assert_eq(_screen.session.get_mission().id, _screen.session.get_mission_ids()[index])
 		assert_true(_screen.get_title_text().begins_with("%d. " % (index + 1)))
+
+
+# ------------------------------------------------ the picture and its safety net ----
+
+func test_the_3d_picture_is_drawn_into_the_main_window_not_a_sub_window() -> void:
+	assert_eq(_screen.find_children("*", "SubViewport", true, false).size(), 0)
+	assert_eq(_screen.find_children("*", "SubViewportContainer", true, false).size(), 0)
+	assert_true(_screen.get_yard_view().get_parent() == _screen)
+
+
+func test_the_picture_starts_in_3d() -> void:
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_true(_screen.get_yard_view().visible)
+	assert_false(_screen.get_flat_view().visible)
+
+
+func test_the_map_sits_inside_the_picture_area_on_every_mission() -> void:
+	for index: int in range(0, 5):
+		await _open(index)
+		await get_tree().process_frame
+		var holder: Control = _screen.get_flat_view().get_parent() as Control
+		var region: Rect2 = holder.get_global_rect()
+		assert_gt(region.size.x, 100.0)
+		var yard: YardView = _screen.get_yard_view()
+		assert_true(yard.get_region().is_equal_approx(region), "the camera knows the picture area")
+		for point: Vector3 in yard.get_yard().get_frame_points():
+			var screen: Vector2 = yard.get_camera().unproject_position(point)
+			assert_true(region.grow(2.0).has_point(screen), "mission %d: %s is outside %s" % [index + 1, str(screen), str(region)])
+
+
+func test_the_controls_do_not_cover_the_picture_area() -> void:
+	var holder: Control = _screen.get_flat_view().get_parent() as Control
+	var region: Rect2 = holder.get_global_rect()
+	for button: Button in [_screen.get_run_button(), _screen.get_hint_button(), _screen.get_sound_button(), _screen.get_mission_button(0)]:
+		assert_false(button.get_global_rect().intersects(region), "%s stays out of the picture" % button.text)
+
+
+func test_the_flat_view_can_take_over() -> void:
+	_screen.use_flat_view("test")
+	assert_eq(_screen.get_render_mode(), "flat")
+	assert_false(_screen.get_yard_view().visible)
+	assert_true(_screen.get_flat_view().visible)
+
+
+func test_the_flat_view_shows_the_current_mission_and_follows_the_run() -> void:
+	_screen.use_flat_view("test")
+	_build("FFF")
+	await _finish()
+	var flat: FlatYardView = _screen.get_flat_view()
+	flat._process(0.016)
+	var goal: Vector2i = _screen.session.get_mission().grid.get_goal()
+	assert_almost_eq(flat._pose.x, float(goal.x), 0.01)
+	assert_true(_screen.is_result_visible(), "the game still works in the flat view")
+
+
+func test_the_flat_view_survives_changing_mission() -> void:
+	_screen.use_flat_view("test")
+	await _open(3)
+	assert_eq(_screen.get_render_mode(), "flat")
+	assert_gt(float(_screen.get_flat_view().get_layout()["tile"]), 10.0)
+
+
+func test_the_3d_view_can_come_back() -> void:
+	_screen.use_flat_view("test")
+	_screen.use_3d_view()
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_true(_screen.get_yard_view().visible)
+	assert_false(_screen.get_flat_view().visible)
+
+
+func test_one_blank_check_is_not_enough_to_switch() -> void:
+	_screen.apply_probe_result(0.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+
+
+func test_two_blank_checks_switch_to_the_flat_view() -> void:
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.01)
+	assert_eq(_screen.get_render_mode(), "flat")
+	var text: String = "\n".join(_screen.get_info_lines())
+	assert_string_contains(text, "the 3D picture was blank")
+
+
+func test_a_healthy_check_keeps_the_3d_view_for_good() -> void:
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.8)
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+
+
+func test_a_check_that_cannot_read_the_screen_changes_nothing() -> void:
+	for _i: int in 5:
+		_screen.apply_probe_result(-1.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_eq(_screen.get_probe_log().size(), 5)
+
+
+func test_the_checks_are_logged_for_the_info_panel() -> void:
+	_screen.apply_probe_result(0.62)
+	assert_eq(_screen.get_probe_log()[0], "Picture check 1: 62% of the picture area shows scene")
+
+
+func test_the_self_check_is_off_without_a_display() -> void:
+	assert_false(_screen.probe_enabled, "tests run headless, where nothing can be drawn to check")
+
+
+func test_the_info_button_shows_and_hides_the_panel() -> void:
+	assert_false(_screen.is_info_visible())
+	_press(_screen.get_info_button())
+	assert_true(_screen.is_info_visible())
+	_press(_screen.get_info_button())
+	assert_false(_screen.is_info_visible())
+
+
+func test_the_info_lines_describe_the_picture_and_the_graphics() -> void:
+	var text: String = "\n".join(_screen.get_info_lines())
+	for label: String in ["Picture: 3d", "Renderer:", "Graphics:", "Camera:", "Picture area:", "3D nodes:"]:
+		assert_string_contains(text, label)

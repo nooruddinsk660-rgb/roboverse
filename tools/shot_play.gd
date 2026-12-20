@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the game screen like a child would and saves a PNG. Needs a display.
 ##   godot --path . --rendering-driver opengl3 --rendering-method gl_compatibility \
-##         -s tools/shot_play.gd -- <mission number> <letters> <ticks> <out.png> [width] [height] [hint level]
+##         -s tools/shot_play.gd -- <mission number> <letters> <ticks> <out.png> [width] [height] [hint level] [3d|flat|info]
 ## <letters>: F = Move Forward, L = Turn Left, R = Turn Right; "-" for none.
 ## <ticks>: simulation ticks to run before the picture (-1 = run to the end).
 ## [hint level]: ask for this many hints after the run (0 = none).
@@ -15,6 +15,7 @@ func _initialize() -> void:
 	var width: int = int(args[4]) if args.size() > 4 else 1280
 	var height: int = int(args[5]) if args.size() > 5 else 720
 	var hints: int = int(args[6]) if args.size() > 6 else 0
+	var mode: String = args[7] if args.size() > 7 else "3d"
 	DisplayServer.window_set_size(Vector2i(width, height))
 	root.size = Vector2i(width, height)
 	await process_frame
@@ -23,6 +24,11 @@ func _initialize() -> void:
 	for _i: int in 4:
 		await process_frame
 	var session: GameSession = screen.session
+	screen.probe_enabled = false
+	if mode == "flat":
+		screen.use_flat_view("screenshot test")
+	if mode == "info":
+		screen.get_info_button().pressed.emit()
 	session.open_mission(session.get_mission_ids()[number - 1])
 	for letter: String in letters:
 		match letter:
