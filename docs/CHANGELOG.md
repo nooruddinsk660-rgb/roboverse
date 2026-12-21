@@ -12,6 +12,10 @@
 - `docs/ROADMAP.md`, decisions D46 to D57, `docs/reports/M2_HINTS_AND_FEEDBACK.md`.
 - 206 more tests and 66 more mutants (118 in total).
 
+### Fixed (2026-12-19, after the owner's second recording)
+- The 3D picture was blank on the Moto g45 while the controls and sound worked. The 3D now draws straight into the main window (no sub-window, no anti-aliasing, no sky), a self-check switches to a flat 2D picture if the 3D is blank, and an info button shows the phone's graphics state (`RenderProbe`, `FlatYardView`, `DeviceInfo`; decisions D66 to D69).
+- 1,071 tests, 155 mutants (all killed). Not yet seen working on the phone: see `docs/reports/PHASE0_PICTURE_FIX.md`.
+
 ### Added (first playable 3D build)
 - All five missions playable in 3D: wooden yard, steel walls, goal flag, spinning bolt, Pip with spinning wheels (`scripts/presentation/`).
 - Game screen with palette, numbered program with Repeat, Run/Reset/Speed/Undo/Delete/Clear/Hint, kind feedback, mission-complete panel with stars (`scenes/game/`, `scripts/game/`).

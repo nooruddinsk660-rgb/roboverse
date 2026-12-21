@@ -209,3 +209,17 @@ Short, quiet, warm blips; a motor hum that loops without a click and whose pitch
 
 **D65. The playable slice came first, ahead of the 3D spike and the Programming Bench phases.**
 The owner's feedback on the diagnostic build made visible, playable progress the priority. `GameSession` holds all play rules so the screen stays thin and every rule is tested without drawing anything.
+
+## The blank picture on the first phone (2026-12-19)
+
+**D66. The 3D yard is drawn straight into the main window, with no sub-window, no anti-aliasing setting and no sky.**
+The owner's recording showed the new game screen working (buttons, sound) but the 3D picture area completely empty on the Moto g45. The sandbox, which draws in software, had shown it fine. The cause is not confirmed; the three likeliest suspects (the sub-window with anti-aliasing, the sky with reflections, the container around the sub-window) were removed together. A frustum camera lets the picture sit in just the area beside the controls.
+
+**D67. The game checks its own picture and never stays blank.**
+A short while after start it samples the picture area of the screen. If it sees only the plain background twice, it switches to a flat 2D picture of the same yard that needs no 3D support. A healthy picture ends the checks; a screen that cannot be read changes nothing. Threshold: at least 10 percent of sample points must differ from the background.
+
+**D68. An info button shows what the phone is doing.**
+It lists the renderer, graphics chip, window and screen size, the picture checks and the camera. A screenshot of it lets the cause be found without a cable or a log.
+
+**D69. Device gate: nothing visual is "done" until it is seen working on the phone.**
+Pictures drawn in the sandbox count as "looked at", not "verified on device". Every release step ends with the owner's screen recording from the Moto g45, and reports keep the two lists apart.
