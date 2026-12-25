@@ -18,9 +18,15 @@ var _kernel: SimKernel = null
 var _screen_size: Vector2 = Vector2(1280, 720)
 var _region: Rect2 = Rect2(Vector2.ZERO, Vector2(1280, 720))
 var _time: float = 0.0
-var _wobble: float = 0.0
 var _bolt_was_there: bool = true
 var _bolt_pop: float = 0.0
+var _feel: FeelDirector = null
+var _camera_zoom: float = 1.0
+var _camera_offset_ndc := Vector2.ZERO
+var _particles: ParticleView3D = null
+var _sun: DirectionalLight3D = null
+var _base_size: float = 0.0
+var _base_offset := Vector2.ZERO
 
 
 func _init() -> void:
@@ -35,7 +41,8 @@ func _init() -> void:
 	# separate sub-window is what failed on the first phone.
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	_camera.size = 2.0 * NEAR * tan(deg_to_rad(FOV_DEG) * 0.5)
+	_base_size = 2.0 * NEAR * tan(deg_to_rad(FOV_DEG) * 0.5)
+	_camera.size = _base_size
 	_camera.current = true
 	add_child(_camera)
 	_add_environment()
@@ -92,9 +99,50 @@ func get_camera() -> Camera3D:
 	return _camera
 
 
-## A short sideways wobble, used when Pip bumps.
+## Connects the effects: Pip's body motion and blink, the camera's zoom and shake, and the particles.
+func set_feel(director: FeelDirector) -> void:
+	_feel = director
+	if _particles == null:
+		_particles = ParticleView3D.new()
+		add_child(_particles)
+	_particles.bind(director.particles, _camera)
+
+
+## A knock to Pip's body (used when Pip bumps).
 func wobble() -> void:
-	_wobble = 1.0
+	if _feel != null:
+		_feel.body.impulse(-1.7, 0.8)
+
+
+## Applies the camera rig's zoom (above 1 = farther) and screen offset (fractions of half the picture
+## size) on top of the fitted view. The fit leaves a margin, so small values never push the map out.
+func apply_camera_effect(zoom: float, offset_ndc: Vector2) -> void:
+	_camera_zoom = zoom
+	_camera_offset_ndc = offset_ndc
+	var tan_half: float = tan(deg_to_rad(FOV_DEG) * 0.5)
+	var aspect: float = _screen_size.x / maxf(_screen_size.y, 1.0)
+	var half_w: float = (_region.size.x / maxf(_screen_size.x, 1.0)) * tan_half * aspect
+	var half_h: float = (_region.size.y / maxf(_screen_size.y, 1.0)) * tan_half
+	_camera.size = _base_size * zoom
+	_camera.frustum_offset = _base_offset + Vector2(offset_ndc.x * half_w, offset_ndc.y * half_h) * NEAR
+
+
+## Real sun shadows (the HIGH quality tier); off by default on a phone.
+func set_shadows(enabled: bool) -> void:
+	_sun.shadow_enabled = enabled
+	_sun.directional_shadow_max_distance = 24.0
+	if _yard != null:
+		_yard.wall_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for node: Node in _pip.find_children("*", "MeshInstance3D", true, false):
+		if node.name != "BlobShadow":
+			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var blob: Node = _pip.find_child("BlobShadow", true, false)
+	if blob != null:
+		(blob as Node3D).visible = not enabled
+
+
+func get_sun() -> DirectionalLight3D:
+	return _sun
 
 
 ## Moves the camera so the whole map is visible inside the picture region, with a margin.
@@ -107,7 +155,8 @@ func refit() -> void:
 	var offset := Vector3(0.0, sin(pitch), cos(pitch)) * float(fit["distance"])
 	_camera.look_at_from_position(centre + offset, centre, Vector3.UP)
 	var shift: Vector2 = fit["shift"]
-	_camera.frustum_offset = shift * NEAR
+	_base_offset = shift * NEAR
+	apply_camera_effect(_camera_zoom, _camera_offset_ndc)
 
 
 ## Camera placement for a picture that must fit inside `region` of a window of
@@ -176,11 +225,11 @@ func _process(delta: float) -> void:
 		_pip.set_pose(_kernel.get_animation_x(), _kernel.get_animation_y(), _kernel.get_animation_theta())
 		_pip.spin_wheels(_kernel.get_wheel_speeds(), delta)
 		_update_bolt(delta)
-	if _wobble > 0.0:
-		_wobble = maxf(_wobble - delta * 3.0, 0.0)
-		_pip.rotation.z = sin(_time * 50.0) * 0.07 * _wobble
-	elif absf(_pip.rotation.z) > 0.0:
-		_pip.rotation.z = 0.0
+	if _feel != null:
+		var body: BodyDynamics = _feel.body
+		_pip.set_body_motion(body.get_pitch(), body.get_roll(), body.get_scale(), body.get_antenna())
+		_pip.set_eye_open(_feel.eye_openness())
+		apply_camera_effect(_feel.camera_rig.zoom(), _feel.camera_rig.offset_ndc())
 	if _yard != null:
 		if _yard.flag_pennant != null:
 			_yard.flag_pennant.rotation.y = sin(_time * 3.2) * 0.22
@@ -230,3 +279,4 @@ func _add_lights() -> void:
 	sun.light_energy = 1.0
 	sun.shadow_enabled = false
 	add_child(sun)
+	_sun = sun

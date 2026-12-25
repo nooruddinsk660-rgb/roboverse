@@ -15,7 +15,8 @@ var _start_heading: int = Heading.EAST
 var _kernel: SimKernel = null
 var _pose := Vector3(0.0, 0.0, 0.0)  # x, y in tiles, theta in radians
 var _time: float = 0.0
-var _wobble: float = 0.0
+var _feel: FeelDirector = null
+var _view_xf := Transform2D.IDENTITY
 var _wheel_left: float = 0.0
 var _wheel_right: float = 0.0
 var _bolt_visible: bool = true
@@ -48,8 +49,14 @@ func bind_kernel(kernel: SimKernel) -> void:
 	_kernel = kernel
 
 
+func set_feel(director: FeelDirector) -> void:
+	_feel = director
+
+
+## A knock to Pip's body (used when Pip bumps).
 func wobble() -> void:
-	_wobble = 1.0
+	if _feel != null:
+		_feel.body.impulse(-1.7, 0.8)
 
 
 ## Where tiles go for a picture area: {tile: size of one tile, origin: top-left of the map}.
@@ -88,8 +95,6 @@ func _process(delta: float) -> void:
 		elif not collected:
 			_bolt_visible = true
 			_bolt_pop = 0.0
-	if _wobble > 0.0:
-		_wobble = maxf(_wobble - delta * 3.0, 0.0)
 	queue_redraw()
 
 
@@ -100,6 +105,11 @@ func _draw() -> void:
 	var fit: Dictionary = get_layout()
 	var tile: float = fit["tile"]
 	var origin: Vector2 = fit["origin"]
+	# Camera effects, as a transform about the middle of the picture: zoom (above 1 is farther away) and shake.
+	var zoom: float = _feel.camera_rig.zoom() if _feel != null else 1.0
+	var shake: Vector2 = _feel.camera_rig.offset_ndc() * size * 0.5 if _feel != null else Vector2.ZERO
+	_view_xf = Transform2D(0.0, size * 0.5 + shake).scaled_local(Vector2.ONE / zoom).translated_local(-size * 0.5)
+	draw_set_transform_matrix(_view_xf)
 	_draw_table(origin, tile)
 	for y: int in _grid.get_height():
 		for x: int in _grid.get_width():
@@ -111,6 +121,9 @@ func _draw() -> void:
 	_draw_goal(origin, tile)
 	_draw_bolt(origin, tile)
 	_draw_pip(origin, tile)
+	draw_set_transform_matrix(_view_xf)
+	_draw_particles(origin, tile)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_table(origin: Vector2, tile: float) -> void:
@@ -182,8 +195,10 @@ func _draw_bolt(origin: Vector2, tile: float) -> void:
 func _draw_pip(origin: Vector2, tile: float) -> void:
 	var centre: Vector2 = tile_centre(origin, tile, _pose.x, _pose.y)
 	draw_circle(centre, tile * 0.34, Color(0, 0, 0, 0.22))
-	var tilt: float = sin(_time * 50.0) * 0.07 * _wobble
-	draw_set_transform(centre, _pose.z + tilt, Vector2(tile, tile))
+	var tilt: float = _feel.body.get_roll() * 2.0 if _feel != null else 0.0
+	var squash: Vector3 = _feel.body.get_scale() if _feel != null else Vector3.ONE
+	var pip := Transform2D(_pose.z + tilt, centre).scaled_local(Vector2(tile * squash.x, tile * squash.z))
+	draw_set_transform_matrix(_view_xf * pip)
 	# Wheels (top view): dark tyres with moving tread marks.
 	for side: float in [-1.0, 1.0]:
 		var travel: float = (_wheel_left if side < 0.0 else _wheel_right)
@@ -203,4 +218,18 @@ func _draw_pip(origin: Vector2, tile: float) -> void:
 	draw_rect(Rect2(Vector2(0.2, -0.11), Vector2(0.09, 0.22)), Look.VISOR_DARK)
 	draw_rect(Rect2(Vector2(0.23, -0.08), Vector2(0.05, 0.16)), Look.EYE_GLOW)
 	draw_circle(Vector2(-0.2, 0.0), 0.04, Look.NOSE_RED)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_particles(origin: Vector2, tile: float) -> void:
+	if _feel == null:
+		return
+	var system: ParticleSystem = _feel.particles
+	for i: int in system.count:
+		var at: Vector2 = tile_centre(origin, tile, system.px[i], system.pz[i]) - Vector2(0.0, system.py[i] * tile * 0.55)
+		var half: float = system.size_of(i) * tile * 0.5
+		var angle: float = system.spin[i] * system.age[i]
+		var colour: Color = system.colour_of(i)
+		var points := PackedVector2Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			points.append(at + corner.rotated(angle) * half)
+		draw_colored_polygon(points, colour)

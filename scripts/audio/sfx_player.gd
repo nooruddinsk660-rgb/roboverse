@@ -25,11 +25,14 @@ func _ready() -> void:
 	(_players["motor"] as AudioStreamPlayer).volume_db = -14.0
 
 
-## Plays a one-shot sound by name. Unknown names and a muted player do nothing.
-func play(sound: String) -> void:
+## Plays a one-shot sound by name. `semitones` shifts its pitch (each semitone multiplies the
+## frequency by 2^(1/12)): a run of rising stars uses 0, 2, 4. Unknown names and a muted player do nothing.
+func play(sound: String, semitones: float = 0.0) -> void:
 	if muted or sound == "motor" or not _players.has(sound):
 		return
-	(_players[sound] as AudioStreamPlayer).play()
+	var player: AudioStreamPlayer = _players[sound]
+	player.pitch_scale = pow(2.0, semitones / 12.0)
+	player.play()
 
 
 ## Keeps the motor hum going; `speed` is how fast Pip's wheels turn (0 = silent).

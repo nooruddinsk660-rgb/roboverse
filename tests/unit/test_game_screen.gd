@@ -301,12 +301,13 @@ func test_a_bump_shows_the_three_kind_lines_and_flashes_the_block() -> void:
 	assert_eq(_screen.get_glow_block_id(), blocks[1].id)
 
 
-func test_a_bump_wobbles_pip() -> void:
+func test_a_bump_knocks_pip_sparks_and_shakes_the_camera() -> void:
 	await _open(1)
 	_build("FF")
 	await _finish()
-	_screen.get_yard_view()._process(0.02)
-	assert_ne(_screen.get_yard_view().get_pip().rotation.z, 0.0)
+	assert_gt(_screen.feel.particles.count, 0, "sparks")
+	assert_gt(_screen.feel.camera_rig.shake.trauma, 0.0, "shake")
+	assert_ne(_screen.get_yard_view().get_pip().get_body().rotation.z, 0.0, "the nose dips")
 
 
 func test_stopping_short_gives_a_suggestion() -> void:
@@ -531,3 +532,145 @@ func test_the_info_lines_describe_the_picture_and_the_graphics() -> void:
 	var text: String = "\n".join(_screen.get_info_lines())
 	for label: String in ["Picture: 3d", "Renderer:", "Graphics:", "Camera:", "Picture area:", "3D nodes:"]:
 		assert_string_contains(text, label)
+
+
+# ----------------------------------------------------------------- game feel ----
+
+func test_a_new_block_pops() -> void:
+	_build("F")
+	assert_eq(_screen.get_pop_count(), 1)
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	assert_eq(_screen.get_pop_count(), 0, "it settles back")
+
+
+func test_an_undo_does_not_pop_anything() -> void:
+	_build("FF")
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	_press(_screen.get_undo_button())
+	assert_eq(_screen.get_pop_count(), 0)
+
+
+func test_the_earned_stars_pop_in_one_after_another() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	_screen.session.get_driver().step_ticks(500000)
+	# Godot never lets a scale be exactly zero, so "hidden" means practically zero.
+	assert_lt(_screen.get_star_scale(0), 0.001, "hidden until its turn")
+	assert_lt(_screen.get_star_scale(2), 0.001)
+	for _i: int in 30:
+		_screen._process(1.0 / 60.0)
+	assert_gt(_screen.get_star_scale(0), 0.5)
+	assert_lt(_screen.get_star_scale(2), 0.001, "the third has not arrived yet")
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	for index: int in 3:
+		assert_almost_eq(_screen.get_star_scale(index), 1.0, 0.001)
+
+
+func test_winning_brings_confetti_and_a_push_in() -> void:
+	_build("FFF")
+	await _finish()
+	assert_eq(_screen.feel.camera_rig.zoom_spring.target, CameraRig.PUSH_ZOOM)
+
+
+func test_the_quality_switch_cycles_and_controls_shadows() -> void:
+	_press(_screen.get_info_button())
+	var button: Button = _screen.get_quality_button()
+	assert_eq(button.text, "Quality: Auto")
+	_press(button)
+	assert_eq(button.text, "Quality: Low")
+	_screen._process(0.016)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.LOW)
+	_press(button)
+	assert_eq(button.text, "Quality: Mid")
+	_press(button)
+	assert_eq(button.text, "Quality: High")
+	_screen._process(0.016)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.HIGH)
+	assert_true(_screen.get_yard_view().get_sun().shadow_enabled)
+	_press(button)
+	assert_eq(button.text, "Quality: Auto")
+	_screen._process(0.016)
+	assert_false(_screen.get_yard_view().get_sun().shadow_enabled)
+
+
+func test_shadows_that_blank_the_picture_are_switched_back_off() -> void:
+	_press(_screen.get_info_button())
+	for _i: int in 3:
+		_press(_screen.get_quality_button())  # to High
+	_screen._process(0.016)
+	_screen.apply_tier_probe_result(0.0)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.MID)
+	assert_false(_screen.get_yard_view().get_sun().shadow_enabled)
+	assert_eq(_screen.get_quality_button().text, "Quality: Mid")
+
+
+func test_healthy_shadows_stay_on() -> void:
+	_press(_screen.get_info_button())
+	for _i: int in 3:
+		_press(_screen.get_quality_button())
+	_screen._process(0.016)
+	_screen.apply_tier_probe_result(0.7)
+	assert_true(_screen.get_yard_view().get_sun().shadow_enabled)
+
+
+func test_the_motion_switch_reduces_motion() -> void:
+	_press(_screen.get_info_button())
+	_press(_screen.get_motion_button())
+	assert_true(_screen.feel.reduced_motion)
+	assert_eq(_screen.get_motion_button().text, "Motion: Reduced")
+	_press(_screen.get_motion_button())
+	assert_false(_screen.feel.reduced_motion)
+
+
+func test_music_is_not_built_without_a_display() -> void:
+	assert_false(_screen.music_enabled)
+	assert_false(_screen.music.is_ready())
+
+
+func test_running_ducks_the_music_and_finishing_restores_it() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	assert_true(_screen.music.is_ducked())
+	_screen.session.get_driver().step_ticks(500000)
+	assert_false(_screen.music.is_ducked())
+
+
+func test_muting_the_sound_also_mutes_the_music() -> void:
+	_press(_screen.get_sound_button())
+	assert_true(_screen.music.muted)
+	_press(_screen.get_sound_button())
+	assert_false(_screen.music.muted)
+
+
+func test_the_info_panel_reports_quality_effects_and_music() -> void:
+	var text: String = "\n".join(_screen.get_info_lines())
+	for label: String in ["Quality:", "95th percentile", "Effects:", "Music:"]:
+		assert_string_contains(text, label)
+
+
+func test_the_camera_eases_in_when_a_mission_opens() -> void:
+	await _open(1)
+	assert_gt(_screen.feel.camera_rig.zoom(), 1.02)
+
+
+func test_winning_bursts_confetti_in_front_of_the_results() -> void:
+	_build("FFF")
+	await _finish()
+	_screen.get_confetti()._process(0.016)
+	assert_true(_screen.get_confetti().is_busy())
+	assert_gt(_screen.get_confetti().system.count, 0)
+	assert_eq(_screen.get_confetti().get_index(), _screen.get_child_count() - 1, "drawn last, so in front")
+	_press(_screen.get_again_button())
+	assert_false(_screen.get_confetti().is_busy(), "it clears when the result closes")
+
+
+func test_reduced_motion_means_no_confetti() -> void:
+	_press(_screen.get_info_button())
+	_press(_screen.get_motion_button())
+	_press(_screen.get_info_button())
+	_build("FFF")
+	await _finish()
+	assert_false(_screen.get_confetti().is_busy())

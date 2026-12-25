@@ -135,12 +135,16 @@ func test_the_bolt_vanishes_after_pick_up_and_returns_on_reset() -> void:
 	assert_true(view._bolt_visible)
 
 
-func test_the_wobble_settles() -> void:
+func test_a_bump_knocks_the_body_and_it_settles() -> void:
 	var view: FlatYardView = _view()
 	var mission: MissionDefinition = _mission(2)
 	view.show_mission(mission.grid, mission.start_heading)
+	var feel := FeelDirector.new()
+	add_child_autofree(feel)
+	view.set_feel(feel)
 	view.wobble()
-	assert_eq(view._wobble, 1.0)
-	for _i: int in 40:
-		view._process(0.05)
-	assert_eq(view._wobble, 0.0)
+	feel.step(0.03)
+	assert_ne(feel.body.get_roll(), 0.0)
+	for _i: int in 200:
+		feel.step(0.02)
+	assert_almost_eq(feel.body.get_roll(), 0.0, 0.002)

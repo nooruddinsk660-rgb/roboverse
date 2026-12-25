@@ -187,17 +187,23 @@ func test_the_bolt_comes_back_when_the_run_is_reset() -> void:
 	assert_eq(view.get_yard().bolt.scale, Vector3.ONE)
 
 
-func test_the_bump_wobble_shakes_then_settles() -> void:
+func test_a_bump_knocks_the_body_then_it_settles() -> void:
 	var pair: Array = _view_in_viewport(Vector2i(1280, 720))
 	var view: YardView = pair[1]
 	var mission: MissionDefinition = _mission(2)
 	view.show_mission(mission.grid, mission.start_heading)
+	var feel := FeelDirector.new()
+	add_child_autofree(feel)
+	view.set_feel(feel)
 	view.wobble()
-	view._process(0.02)
-	assert_ne(view.get_pip().rotation.z, 0.0, "tilting while it shakes")
-	for _i: int in 40:
-		view._process(0.05)
-	assert_eq(view.get_pip().rotation.z, 0.0, "back to level")
+	feel.step(0.03)
+	view._process(0.03)
+	assert_lt(view.get_pip().get_body().rotation.z, 0.0, "the nose dips")
+	assert_ne(view.get_pip().get_body().rotation.x, 0.0, "and it rolls")
+	for _i: int in 200:
+		feel.step(0.02)
+		view._process(0.02)
+	assert_almost_eq(view.get_pip().get_body().rotation.z, 0.0, 0.003, "back to level")
 
 
 func test_the_flag_sways_and_the_bolt_spins() -> void:
@@ -325,3 +331,60 @@ func test_refit_with_no_yard_or_no_screen_is_safe() -> void:
 	view.refit()
 	view.set_screen_region(Vector2.ZERO, Rect2())
 	assert_not_null(view.get_camera())
+
+
+# ------------------------------------------------------------- effects safety ----
+
+func test_the_worst_camera_effects_still_keep_the_whole_map_in_the_picture() -> void:
+	# The strongest push-in with the largest shake and drift in every direction, on every mission.
+	var region := Rect2(12, 160, 930, 540)
+	var extreme: float = CameraRig.worst_case_offset_ndc()
+	for number: int in range(1, 6):
+		var view: YardView = _region_view(Vector2i(1600, 720), region)
+		var mission: MissionDefinition = _mission(number)
+		view.show_mission(mission.grid, mission.start_heading)
+		for x: float in [-extreme, extreme]:
+			for y: float in [-extreme, extreme]:
+				view.apply_camera_effect(0.97, Vector2(x, y))
+				for point: Vector3 in view.get_yard().get_frame_points():
+					var screen: Vector2 = view.get_camera().unproject_position(point)
+					assert_true(region.has_point(screen), "mission %d offset (%s, %s): %s" % [number, x, y, str(screen)])
+
+
+func test_camera_effects_change_zoom_and_offset_and_can_be_undone() -> void:
+	var view: YardView = _region_view(Vector2i(1280, 720), REGIONS[0])
+	view.show_mission(_mission(1).grid, _mission(1).start_heading)
+	var size: float = view.get_camera().size
+	var offset: Vector2 = view.get_camera().frustum_offset
+	view.apply_camera_effect(1.1, Vector2(0.01, 0.0))
+	assert_almost_eq(view.get_camera().size, size * 1.1, 1.0e-5)
+	assert_ne(view.get_camera().frustum_offset, offset)
+	view.apply_camera_effect(1.0, Vector2.ZERO)
+	assert_almost_eq(view.get_camera().size, size, 1.0e-6)
+	assert_true(view.get_camera().frustum_offset.is_equal_approx(offset))
+
+
+func test_shadows_can_be_switched_on_and_off() -> void:
+	var view: YardView = _region_view(Vector2i(1280, 720), REGIONS[0])
+	view.show_mission(_mission(1).grid, _mission(1).start_heading)
+	assert_false(view.get_sun().shadow_enabled)
+	view.set_shadows(true)
+	assert_true(view.get_sun().shadow_enabled)
+	assert_eq(view.get_yard().wall_mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_false((view.get_pip().find_child("BlobShadow", true, false) as Node3D).visible, "real shadow replaces the blob")
+	view.set_shadows(false)
+	assert_false(view.get_sun().shadow_enabled)
+	assert_true((view.get_pip().find_child("BlobShadow", true, false) as Node3D).visible)
+
+
+func test_the_view_takes_pips_body_pose_from_the_effects() -> void:
+	var view: YardView = _region_view(Vector2i(1280, 720), REGIONS[0])
+	view.show_mission(_mission(1).grid, _mission(1).start_heading)
+	var feel := FeelDirector.new()
+	add_child_autofree(feel)
+	view.set_feel(feel)
+	feel.body.pitch.value = 0.1
+	feel.body.roll.value = -0.05
+	view._process(0.016)
+	assert_almost_eq(view.get_pip().get_body().rotation.z, 0.1, 1.0e-5)
+	assert_almost_eq(view.get_pip().get_body().rotation.x, -0.05, 1.0e-5)

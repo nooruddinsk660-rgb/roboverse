@@ -54,7 +54,20 @@ var _margin_box: MarginContainer = null
 var _chips: Dictionary = {}
 var _number: int = 0
 var _time: float = 0.0
-var _bolt_seen: bool = false
+## Effects: particles, camera motion, Pip's body motion, frame-rate quality tiers.
+var feel: FeelDirector = null
+var music: MusicDirector = null
+## Music takes a second or two of work to build; switched off where there is no display (tests).
+var music_enabled: bool = true
+var _pop_block_id: String = ""
+var _pops: Dictionary = {}
+var _star_clock: float = -1.0
+var _star_target: int = 0
+var _stars_sounded: int = 0
+var _tier_probe_in: int = -1
+var _quality_button: Button = null
+var _motion_button: Button = null
+var _confetti: ScreenConfetti = null
 var _glow_block_id: String = ""
 var _glow_palette_type: String = ""
 var _glow_run: bool = false
@@ -76,6 +89,7 @@ var _flat_reason: String = ""
 func _ready() -> void:
 	theme = GameTheme.build()
 	probe_enabled = DisplayServer.get_name() != "headless"
+	music_enabled = DisplayServer.get_name() != "headless"
 	if session == null:
 		session = GameSession.create_default()
 	if session == null:
@@ -83,7 +97,18 @@ func _ready() -> void:
 	add_child(session)
 	sfx = SfxPlayer.new()
 	add_child(sfx)
+	feel = FeelDirector.new()
+	add_child(feel)
+	feel.bolt_collected.connect(_on_bolt_collected)
+	feel.tier_changed.connect(_on_tier_changed)
+	music = MusicDirector.new()
+	add_child(music)
 	_build_ui()
+	_yard.set_feel(feel)
+	_flat.set_feel(feel)
+	_confetti = ScreenConfetti.new()
+	_confetti.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_confetti)  # added last, so it is drawn in front of everything
 	session.mission_opened.connect(_on_mission_opened)
 	session.program_edited.connect(_on_program_edited)
 	session.edit_refused.connect(_on_edit_refused)
@@ -95,6 +120,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_region_later)
 	_apply_safe_margins()
 	session.open_mission(session.get_mission_ids()[0])
+	if music_enabled:
+		music.start_building.call_deferred()
 
 
 # ----------------------------------------------------------------------- build --
@@ -215,9 +242,18 @@ func _build_view(parent: Control, header: Control) -> void:
 	_diag_panel.visible = false
 	_diag_panel.position = Vector2(8, 8)
 	_diag_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.05, 0.07, 0.1, 0.93), GameTheme.PANEL_EDGE))
+	var diag_box := VBoxContainer.new()
+	_diag_panel.add_child(diag_box)
+	var switches := HBoxContainer.new()
+	switches.add_theme_constant_override("separation", 8)
+	diag_box.add_child(switches)
+	_quality_button = _control_button("Quality: Auto", _on_quality_pressed, 190)
+	switches.add_child(_quality_button)
+	_motion_button = _control_button("Motion: Full", _on_motion_pressed, 190)
+	switches.add_child(_motion_button)
 	_diag_label = Label.new()
 	_diag_label.add_theme_font_size_override("font_size", 17)
-	_diag_panel.add_child(_diag_label)
+	diag_box.add_child(_diag_label)
 	holder.add_child(_diag_panel)
 
 
@@ -392,12 +428,15 @@ func _on_mission_opened(_mission_id: String) -> void:
 	_flat.show_mission(mission.grid, mission.start_heading)
 	_flat.bind_kernel(session.get_kernel())
 	_update_region()
+	feel.bind_kernel(session.get_kernel())
+	feel.on_mission_opened(mission.grid.get_start(), mission.start_heading, mission.grid.get_goal())
+	_pop_block_id = ""
+	_star_clock = -1.0
 	var editor: ProgramEditor = session.get_editor()
 	editor.selection_changed.connect(_on_selection_changed)
 	editor.history_changed.connect(_on_history_changed)
 	_title_label.text = "%d. %s" % [session.get_mission_number(), session.mission_text("name")]
 	_task_label.text = session.mission_text("task")
-	_bolt_seen = false
 	_clear_feedback()
 	_clear_glow()
 	_hide_result()
@@ -453,7 +492,10 @@ func _update_region_later() -> void:
 # ----------------------------------------------------------------- the program --
 
 func _on_palette_pressed(block_type: String) -> void:
+	if not session.is_running():
+		_pop_block_id = "pending"  # the chip built by this edit will pop
 	var result: EditResult = session.tap_add(block_type)
+	_pop_block_id = ""
 	sfx.play("place" if result.ok and result.changed else "nope")
 
 
@@ -461,7 +503,6 @@ func _on_program_edited() -> void:
 	_clear_feedback()
 	_clear_glow()
 	_hide_result()
-	_bolt_seen = false
 	_refresh_program()
 
 
@@ -478,6 +519,7 @@ func _refresh_program() -> void:
 		_program_box.remove_child(child)
 		child.queue_free()
 	_chips.clear()
+	_pops.clear()  # the old chips are gone, so their pops go with them
 	_number = 0
 	var program: Program = session.get_editor().get_program()
 	for block: BlockNode in program.blocks:
@@ -503,6 +545,10 @@ func _build_chip(block: BlockNode) -> Control:
 		button.add_theme_stylebox_override("normal", GameTheme.box(fill, Color.WHITE, 5))
 	button.pressed.connect(_on_chip_pressed.bind(block.id, block.is_repeat()))
 	_chips[block.id] = button
+	if _pop_block_id == "pending" and selected:
+		var spring := Spring.new(20.0, 0.45, 1.16)
+		spring.target = 1.0
+		_pops[button] = spring
 	if not block.is_repeat():
 		return button
 
@@ -612,7 +658,8 @@ func _on_run_pressed() -> void:
 func _on_run_started() -> void:
 	_clear_feedback()
 	_hide_result()
-	_bolt_seen = false
+	feel.on_run_started()
+	music.duck(true)
 	_set_editing_enabled(false)
 
 
@@ -622,7 +669,8 @@ func _on_reset_pressed() -> void:
 
 
 func _on_run_reset() -> void:
-	_bolt_seen = false
+	feel.on_reset()
+	music.duck(false)
 	_clear_feedback()
 	_hide_result()
 	sfx.stop_motor()
@@ -637,18 +685,21 @@ func _on_speed_pressed() -> void:
 
 func _on_run_finished(report: RunReport) -> void:
 	sfx.stop_motor()
+	music.duck(false)
 	_set_editing_enabled(true)
 	_refresh_mission_stars()
 	if report.is_success():
 		sfx.play("success")
+		feel.on_success()
+		if not feel.reduced_motion:
+			_confetti.burst(_view_holder.get_global_rect())
 		_show_result(report)
 		return
 	var kind: int = report.message.kind
 	if kind == FeedbackMessage.Kind.BUMP_WALL or kind == FeedbackMessage.Kind.BUMP_EDGE \
 			or kind == FeedbackMessage.Kind.BUMP_AFTER_GOAL:
 		sfx.play("bump")
-		_yard.wobble()
-		_flat.wobble()
+		feel.on_bump()
 	else:
 		sfx.play("nope")
 	_show_feedback(report.lines.what, report.lines.which, report.lines.try_this, GameTheme.WARN)
@@ -682,9 +733,17 @@ func _show_result(report: RunReport) -> void:
 		_result_lines.add_child(invite)
 	_next_button.visible = session.has_next_mission()
 	_overlay_layer.visible = true
+	_star_clock = 0.0
+	_star_target = report.stars()
+	_stars_sounded = 0
+	for star: int in icons.size():
+		(icons[star] as StarIcon).scale = Vector2.ZERO if star < _star_target else Vector2.ONE
 
 
 func _hide_result() -> void:
+	_star_clock = -1.0
+	if _confetti != null:
+		_confetti.stop()
 	if _overlay_layer != null:
 		_overlay_layer.visible = false
 
@@ -757,6 +816,7 @@ func _clear_glow() -> void:
 
 func _on_sound_pressed() -> void:
 	sfx.muted = not sfx.muted
+	music.set_muted(sfx.muted)
 	_update_sound_button()
 	sfx.play("tap")
 
@@ -771,6 +831,13 @@ func _process(delta: float) -> void:
 	if session == null or session.get_mission() == null:
 		return
 	_time += delta
+	feel.step(delta)
+	_animate_pops(delta)
+	_animate_stars(delta)
+	if _tier_probe_in > 0:
+		_tier_probe_in -= 1
+		if _tier_probe_in == 0:
+			_run_tier_probe()
 	_probe_frames += 1
 	if probe_enabled and render_mode == "3d" and not _probe_healthy and not _probe_busy \
 			and (_probe_frames == 30 or _probe_frames == 70 or _probe_frames == 130):
@@ -796,10 +863,6 @@ func _process(delta: float) -> void:
 	if kernel != null and kernel.get_grid() != null and session.is_running():
 		var wheels: Vector2 = kernel.get_wheel_speeds()
 		sfx.set_motor(maxf(absf(wheels.x), absf(wheels.y)))
-		var collected: bool = kernel.is_bonus_collected()
-		if collected and not _bolt_seen:
-			sfx.play("bolt")
-		_bolt_seen = collected
 	elif sfx != null and sfx.is_motor_on():
 		sfx.stop_motor()
 
@@ -1009,6 +1072,10 @@ func _on_info_pressed() -> void:
 
 func get_info_lines() -> PackedStringArray:
 	var extra := PackedStringArray()
+	extra.append("Quality: %s%s, frame time average %.1f ms, 95th percentile %.1f ms" % [feel.quality.tier_name(),
+			"" if feel.quality.forced_tier < 0 else " (chosen by hand)", feel.quality.average(), feel.quality.percentile(95.0)])
+	extra.append("Effects: %d particles alive of %d" % [feel.particles.count, feel.particles.get_active_limit()])
+	extra.append("Music: %s" % ("playing" if music.is_playing() else ("building" if music_enabled and not music.is_ready() else "off")))
 	extra.append("Picture: %s%s" % [render_mode, "" if _flat_reason.is_empty() else " (%s)" % _flat_reason])
 	extra.append_array(_probe_log)
 	var camera: Camera3D = _yard.get_camera()
@@ -1036,3 +1103,106 @@ func is_info_visible() -> bool:
 
 func get_probe_log() -> PackedStringArray:
 	return _probe_log
+
+
+# ------------------------------------------------------------------- game feel ----
+
+func _on_bolt_collected(_tile: Vector2i) -> void:
+	sfx.play("bolt")
+
+
+func _animate_pops(delta: float) -> void:
+	for control: Variant in _pops.keys():
+		if not is_instance_valid(control):
+			_pops.erase(control)
+			continue
+		var button: Control = control
+		var spring: Spring = _pops[control]
+		spring.step(delta)
+		button.pivot_offset = button.size * 0.5
+		button.scale = Vector2.ONE * spring.value
+		if spring.is_settled(0.002, 0.02):
+			button.scale = Vector2.ONE
+			_pops.erase(control)
+
+
+## The big stars pop in one after another, each with a higher note (0, 2 and 4 semitones up).
+func _animate_stars(delta: float) -> void:
+	if _star_clock < 0.0:
+		return
+	_star_clock += delta
+	var icons: Array[Node] = _result_stars.get_children()
+	for star: int in mini(_star_target, icons.size()):
+		var icon: StarIcon = icons[star]
+		var t: float = (_star_clock - 0.3 - 0.3 * star) / 0.35
+		icon.pivot_offset = icon.size * 0.5
+		icon.scale = Vector2.ZERO if t < 0.0 else Vector2.ONE * Ease.back_out(t)
+		if t >= 0.0 and _stars_sounded == star:
+			sfx.play("star", star * 2.0)
+			_stars_sounded += 1
+	if _star_clock > 0.3 + 0.3 * maxi(_star_target, 1) + 0.4:
+		_star_clock = -1.0
+
+
+func _on_quality_pressed() -> void:
+	sfx.play("tap")
+	var order: Array[int] = [-1, QualityMonitor.Tier.LOW, QualityMonitor.Tier.MID, QualityMonitor.Tier.HIGH]
+	var next: int = order[(order.find(feel.quality.forced_tier) + 1) % order.size()]
+	feel.quality.forced_tier = next
+	feel.quality.max_tier = QualityMonitor.Tier.HIGH if next == QualityMonitor.Tier.HIGH else QualityMonitor.Tier.MID
+	if next < 0 and feel.quality.tier > QualityMonitor.Tier.MID:
+		feel.quality.tier = QualityMonitor.Tier.MID
+		_on_tier_changed(feel.quality.tier)
+	_quality_button.text = "Quality: %s" % ("Auto" if next < 0 else QualityMonitor.TIER_NAMES[next].capitalize())
+
+
+func _on_motion_pressed() -> void:
+	sfx.play("tap")
+	feel.reduced_motion = not feel.reduced_motion
+	_motion_button.text = "Motion: Reduced" if feel.reduced_motion else "Motion: Full"
+
+
+func _on_tier_changed(tier: int) -> void:
+	feel.particles.budget_scale = feel.quality.particle_scale()
+	_yard.set_shadows(feel.quality.shadows_enabled())
+	# Shadows are the one feature not yet proven on the phone: look at the picture again afterwards.
+	_tier_probe_in = 40 if tier == QualityMonitor.Tier.HIGH and probe_enabled else -1
+
+
+## After switching shadows on, make sure the picture did not go blank; step back if it did.
+func _run_tier_probe() -> void:
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	var fraction: float = RenderProbe.visible_fraction(image, _view_holder.get_global_rect(),
+			get_viewport().get_visible_rect().size, Look.BACKDROP)
+	apply_tier_probe_result(fraction)
+
+
+func apply_tier_probe_result(fraction: float) -> void:
+	_probe_log.append("Shadow check: %d%% of the picture area shows scene" % int(maxf(fraction, 0.0) * 100.0))
+	if fraction >= 0.0 and not RenderProbe.is_healthy(fraction):
+		feel.quality.forced_tier = QualityMonitor.Tier.MID
+		feel.quality.tier = QualityMonitor.Tier.MID
+		_probe_log.append("Shadows blanked the picture, so they are off again.")
+		_quality_button.text = "Quality: Mid"
+		_on_tier_changed(QualityMonitor.Tier.MID)
+
+
+func get_quality_button() -> Button:
+	return _quality_button
+
+
+func get_motion_button() -> Button:
+	return _motion_button
+
+
+func get_star_scale(index: int) -> float:
+	return (_result_stars.get_child(index) as Control).scale.x
+
+
+func get_pop_count() -> int:
+	return _pops.size()
+
+
+func get_confetti() -> ScreenConfetti:
+	return _confetti

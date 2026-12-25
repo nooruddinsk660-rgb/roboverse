@@ -10,12 +10,24 @@ extends Node3D
 const WHEEL_RADIUS: float = 0.16
 const WHEEL_SIDE: float = 0.27
 
+## The hull, visor, eye and antenna hang off this pivot, which sits on the wheel axle, so
+## pitching and rolling the body tips it over the wheels while the wheels stay on the floor.
+const BODY_PIVOT := Vector3(-0.05, 0.16, 0.0)
+const ANTENNA_BASE := Vector3(-0.17, 0.47, 0.0)
+
 var _left_wheel: Node3D = null
 var _right_wheel: Node3D = null
+var _body: Node3D = null
+var _antenna: Node3D = null
+var _eye: MeshInstance3D = null
 
 
 func _init() -> void:
 	name = "Pip"
+	_body = Node3D.new()
+	_body.name = "Body"
+	_body.position = BODY_PIVOT
+	add_child(_body)
 	_build_body()
 	_left_wheel = _build_wheel("LeftWheel", -WHEEL_SIDE)
 	_right_wheel = _build_wheel("RightWheel", WHEEL_SIDE)
@@ -37,6 +49,32 @@ func set_pose(x: float, y: float, theta: float) -> void:
 func spin_wheels(speeds: Vector2, delta: float) -> void:
 	_left_wheel.rotation.z -= (speeds.x / WHEEL_RADIUS) * delta
 	_right_wheel.rotation.z -= (speeds.y / WHEEL_RADIUS) * delta
+
+
+## Tips and squashes the body over its wheels. `pitch` (radians): positive lifts the nose.
+## `roll`: positive leans the top toward Pip's right. `body_scale`: squash and stretch.
+## `antenna`: (swing about the side axis, swing sideways), radians.
+func set_body_motion(pitch: float, roll: float, body_scale: Vector3, antenna: Vector2) -> void:
+	_body.rotation = Vector3(roll, 0.0, pitch)
+	_body.scale = body_scale
+	_antenna.rotation = Vector3(antenna.y, 0.0, antenna.x)
+
+
+## 1 = eye fully open, 0 = shut (a blink): squashes the glowing eye bar vertically.
+func set_eye_open(amount: float) -> void:
+	_eye.scale = Vector3(1.0, clampf(amount, 0.05, 1.0), 1.0)
+
+
+func get_body() -> Node3D:
+	return _body
+
+
+func get_antenna() -> Node3D:
+	return _antenna
+
+
+func get_eye() -> MeshInstance3D:
+	return _eye
 
 
 func get_left_wheel() -> Node3D:
@@ -68,7 +106,8 @@ func _build_body() -> void:
 	hull.name = "Hull"
 	hull.mesh = tool.commit()
 	hull.material_override = Look.vertex_coloured(0.45, 0.4)
-	add_child(hull)
+	hull.position = -BODY_PIVOT
+	_body.add_child(hull)
 
 	# Dark visor with a glowing eye bar on the front of the hull.
 	var visor := MeshInstance3D.new()
@@ -77,16 +116,17 @@ func _build_body() -> void:
 	visor_mesh.size = Vector3(0.04, 0.12, 0.3)
 	visor.mesh = visor_mesh
 	visor.material_override = Look.plain(Look.VISOR_DARK, 0.2, 0.3)
-	visor.position = Vector3(0.295, 0.32, 0.0)
-	add_child(visor)
+	visor.position = Vector3(0.295, 0.32, 0.0) - BODY_PIVOT
+	_body.add_child(visor)
 	var eye := MeshInstance3D.new()
 	eye.name = "Eye"
 	var eye_mesh := BoxMesh.new()
 	eye_mesh.size = Vector3(0.03, 0.04, 0.22)
 	eye.mesh = eye_mesh
 	eye.material_override = Look.glow(Look.EYE_GLOW, 1.6)
-	eye.position = Vector3(0.315, 0.33, 0.0)
-	add_child(eye)
+	eye.position = Vector3(0.315, 0.33, 0.0) - BODY_PIVOT
+	_body.add_child(eye)
+	_eye = eye
 
 
 func _build_wheel(wheel_name: String, z: float) -> Node3D:
@@ -143,6 +183,10 @@ func _build_details() -> void:
 	caster.position = Vector3(-0.27, 0.065, 0.0)
 	add_child(caster)
 
+	_antenna = Node3D.new()
+	_antenna.name = "AntennaPivot"
+	_antenna.position = ANTENNA_BASE - BODY_PIVOT
+	_body.add_child(_antenna)
 	var antenna := MeshInstance3D.new()
 	antenna.name = "Antenna"
 	var antenna_mesh := CylinderMesh.new()
@@ -152,8 +196,8 @@ func _build_details() -> void:
 	antenna_mesh.radial_segments = 6
 	antenna.mesh = antenna_mesh
 	antenna.material_override = Look.plain(Color("c8d2dc"), 0.6, 0.35)
-	antenna.position = Vector3(-0.17, 0.57, 0.0)
-	add_child(antenna)
+	antenna.position = Vector3(0.0, 0.1, 0.0)
+	_antenna.add_child(antenna)
 	var bulb := MeshInstance3D.new()
 	bulb.name = "Bulb"
 	var bulb_mesh := SphereMesh.new()
@@ -163,8 +207,8 @@ func _build_details() -> void:
 	bulb_mesh.rings = 4
 	bulb.mesh = bulb_mesh
 	bulb.material_override = Look.glow(Look.NOSE_RED, 1.2)
-	bulb.position = Vector3(-0.17, 0.68, 0.0)
-	add_child(bulb)
+	bulb.position = Vector3(0.0, 0.21, 0.0)
+	_antenna.add_child(bulb)
 
 
 ## A soft round blob under Pip, in place of a real shadow (much cheaper on a phone).
