@@ -51,9 +51,12 @@ func test_without_a_simulation_pip_rests_at_the_start_pose() -> void:
 
 
 func test_driving_kicks_up_dust() -> void:
-	var director: FeelDirector = _director()
-	var runner: ProgramRunner = _runner(1)
-	_play(director, runner, 40)
+	# Mission 2's first move has no bolt on it, so only dust can appear.
+	var director: FeelDirector = _director(2)
+	var runner: ProgramRunner = _runner(2)
+	watch_signals(director)
+	_play(director, runner, 20)
+	assert_signal_not_emitted(director, "bolt_collected")
 	assert_gt(director.particles.count, 2)
 
 

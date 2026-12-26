@@ -146,6 +146,16 @@ func test_each_bar_plays_its_chord() -> void:
 		assert_gt(chord_strength, wrong * 4.0, "bar %d: chord %.5f vs out-of-key %.5f" % [bar + 1, chord_strength, wrong])
 
 
+func test_each_chord_has_the_right_third() -> void:
+	# The third makes a chord major or minor: E (not Eb) in C, C (not C#) in A minor,
+	# A (not Ab) in F, B (not Bb) in G.
+	var thirds: Array = [[52, 51], [48, 49], [45, 44], [47, 46]]
+	for bar: int in 4:
+		var right: float = _band(bar, thirds[bar][0])
+		var other: float = _band(bar, thirds[bar][1])
+		assert_gt(right, other * 3.0, "bar %d: %.5f vs %.5f" % [bar + 1, right, other])
+
+
 func test_the_bass_plays_the_chord_root() -> void:
 	# Bass roots two octaves below: C2 (36), A1 (33), F1 (29), G1 (31).
 	var roots: Array[int] = [36, 33, 29, 31]

@@ -30,6 +30,16 @@ func test_the_noise_is_continuous() -> void:
 		assert_lt(absf(SmoothNoise.sample(5, x + 0.001) - SmoothNoise.sample(5, x)), 0.02, "at %s" % x)
 
 
+func test_the_noise_has_zero_slope_at_every_whole_number() -> void:
+	# The quintic blend has zero derivative at both ends, so the curve has no corners where cells join.
+	var h: float = 1.0e-4
+	for i: int in range(1, 40):
+		var right: float = (SmoothNoise.sample(9, i + h) - SmoothNoise.sample(9, float(i))) / h
+		var left: float = (SmoothNoise.sample(9, float(i)) - SmoothNoise.sample(9, i - h)) / h
+		assert_lt(absf(right), 0.001, "right of %d" % i)
+		assert_lt(absf(left), 0.001, "left of %d" % i)
+
+
 func test_the_noise_hits_the_lattice_values_at_whole_numbers() -> void:
 	for i: int in 20:
 		assert_almost_eq(SmoothNoise.sample(9, float(i)), SmoothNoise.lattice(9, i), 1.0e-9)
