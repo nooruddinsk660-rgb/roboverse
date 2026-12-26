@@ -223,3 +223,17 @@ It lists the renderer, graphics chip, window and screen size, the picture checks
 
 **D69. Device gate: nothing visual is "done" until it is seen working on the phone.**
 Pictures drawn in the sandbox count as "looked at", not "verified on device". Every release step ends with the owner's screen recording from the Moto g45, and reports keep the two lists apart.
+
+## R1: it feels great (2026-12-19)
+
+**D70. Feel code watches the simulation and never changes it.** Particles, camera, body motion, music and confetti read the kernel; no result, star or hint depends on them.
+
+**D71. Effects use exact solutions where they exist.** Springs and particle flight are solved in closed form (with a series for tiny drag), so a slow frame cannot make anything explode or drift.
+
+**D72. Quality follows the 95th-percentile frame time, with hysteresis.** Automatic choice never goes above Mid; shadows (High) are chosen by hand and are switched off again if the picture check sees a blank screen.
+
+**D73. All music is generated on the device in small chunks.** No audio files; a few seconds of work spread over frames so start-up never freezes.
+
+**D74. A celebration must be seen.** Confetti is also drawn in front of the results panel.
+
+**D75. Reduced motion is a first-class switch.** It removes particles, shake, camera motion and confetti.
