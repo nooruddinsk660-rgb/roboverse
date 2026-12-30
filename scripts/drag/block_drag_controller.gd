@@ -202,9 +202,10 @@ func _lines(list_rect: Rect2) -> Array[DropResolver.Line]:
 func _follow(delta: float) -> void:
 	if _ghost == null:
 		return
-	_ghost.place(_pointer - _grab + Vector2(0, -10), delta)
 	var over_bin: bool = _kind == "move" and bin.get_global_rect().has_point(_pointer)
 	bin.set_hot(over_bin)
+	# over the bin the tile rides higher, so the crate and its words stay readable
+	_ghost.place(_pointer - _grab + Vector2(0, -72 if over_bin else -10), delta)
 	_ghost.set_small(over_bin)
 	var line: DropResolver.Line = null
 	var view: Rect2 = scroll.get_global_rect()
