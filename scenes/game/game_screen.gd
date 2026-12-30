@@ -29,6 +29,15 @@ var _scroll: ScrollContainer = null
 var _controls_box: VBoxContainer = null
 var _drag: BlockDragController = null
 var _show_glow_in: int = -1
+## Where progress is kept. Empty means "the normal file" on a device and "nowhere"
+## without a display (tests); NO_SAVE switches saving off (screenshot tools).
+var save_path: String = ""
+const NO_SAVE: String = "none"
+var _redo_button: Button = null
+var _gear_button: GearButton = null
+var _settings: SettingsPanel = null
+var _sized: Array = []  # [control, normal font size] for text the large setting grows
+const LARGE_TEXT: float = 1.2
 var _count_label: Label = null
 var _empty_label: Label = null
 var _feedback_panel: PanelContainer = null
@@ -99,6 +108,10 @@ func _ready() -> void:
 	if session == null:
 		return
 	add_child(session)
+	if save_path.is_empty() and DisplayServer.get_name() != "headless":
+		save_path = SaveStore.DEFAULT_PATH
+	if not save_path.is_empty() and save_path != NO_SAVE:
+		session.attach_store(SaveStore.new(save_path))
 	sfx = SfxPlayer.new()
 	add_child(sfx)
 	feel = FeelDirector.new()
@@ -124,7 +137,13 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_safe_margins)
 	get_viewport().size_changed.connect(_update_region_later)
 	_apply_safe_margins()
-	session.open_mission(session.get_mission_ids()[0])
+	_settings = SettingsPanel.new(session.get_text())
+	_settings.toggled.connect(_on_setting_toggled)
+	_settings.reset_confirmed.connect(_on_reset_progress)
+	add_child(_settings)
+	move_child(_settings, _confetti.get_index())  # the confetti stays in front of everything
+	_apply_settings()
+	session.open_mission(session.get_last_mission_id())
 	if music_enabled:
 		music.start_building.call_deferred()
 
@@ -220,6 +239,10 @@ func _build_top_bar(parent: Control) -> void:
 	_sound_button.custom_minimum_size = Vector2(150, 60)
 	_sound_button.pressed.connect(_on_sound_pressed)
 	bar.add_child(_sound_button)
+	_gear_button = GearButton.new()
+	_gear_button.custom_minimum_size = Vector2(68, 60)
+	_gear_button.pressed.connect(_on_gear_pressed)
+	bar.add_child(_gear_button)
 	_update_sound_button()
 
 
@@ -232,10 +255,10 @@ func _build_view(parent: Control, header: Control) -> void:
 	title_box.add_theme_constant_override("separation", 14)
 	title_panel.add_child(title_box)
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 28)
+	_grows(_title_label, 28)
 	title_box.add_child(_title_label)
 	_task_label = Label.new()
-	_task_label.add_theme_font_size_override("font_size", 21)
+	_grows(_task_label, 21)
 	_task_label.add_theme_color_override("font_color", GameTheme.INK_DIM)
 	_task_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_task_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -319,13 +342,17 @@ func _build_side(side: PanelContainer) -> void:
 	feedback_box.add_theme_constant_override("separation", 2)
 	_feedback_panel.add_child(feedback_box)
 	_what_label = _wrapped_label(26)
+	_grows(_what_label, 26)
 	feedback_box.add_child(_what_label)
 	_which_label = _wrapped_label(21)
+	_grows(_which_label, 21)
 	feedback_box.add_child(_which_label)
 	_try_label = _wrapped_label(21)
+	_grows(_try_label, 21)
 	_try_label.add_theme_color_override("font_color", GameTheme.WARN)
 	feedback_box.add_child(_try_label)
 	_hint_label = _wrapped_label(21)
+	_grows(_hint_label, 21)
 	_hint_label.add_theme_color_override("font_color", Color("8cf6ff"))
 	_hint_label.visible = false
 	column.add_child(_hint_label)
@@ -355,6 +382,9 @@ func _build_side(side: PanelContainer) -> void:
 	_undo_button = _control_button(_t("ui.undo"), _on_undo_pressed, 0)
 	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom_row.add_child(_undo_button)
+	_redo_button = _control_button(_t("ui.redo"), _on_redo_pressed, 0)
+	_redo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(_redo_button)
 	_delete_button = _control_button(_t("ui.delete"), _on_delete_pressed, 0)
 	_delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom_row.add_child(_delete_button)
@@ -365,6 +395,9 @@ func _build_side(side: PanelContainer) -> void:
 	_hint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GameTheme.apply_button_look(_hint_button, Color("2a6f9e"))
 	bottom_row.add_child(_hint_button)
+	bottom_row.add_theme_constant_override("separation", 6)
+	for button: Button in [_undo_button, _redo_button, _delete_button, _clear_button, _hint_button]:
+		button.add_theme_font_size_override("font_size", 21)
 
 
 func _build_result_overlay() -> void:
@@ -592,6 +625,11 @@ func _on_undo_pressed() -> void:
 	session.undo()
 
 
+func _on_redo_pressed() -> void:
+	sfx.play("tap")
+	session.redo()
+
+
 func _on_delete_pressed() -> void:
 	var result: EditResult = session.delete_selected()
 	sfx.play("tap" if result.ok else "nope")
@@ -608,6 +646,7 @@ func _update_buttons() -> void:
 	_count_label.text = session.get_text().format("ui.blocks_used", {
 		"used": editor.get_block_count(), "limit": editor.get_block_limit()})
 	_undo_button.disabled = running or not editor.can_undo()
+	_redo_button.disabled = running or not editor.can_redo()
 	_delete_button.disabled = running or editor.get_selected_id().is_empty()
 	_clear_button.disabled = running or editor.is_empty()
 	for entry: PaletteEntry in editor.get_palette():
@@ -797,10 +836,63 @@ func _clear_glow() -> void:
 # ----------------------------------------------------------------------- sound --
 
 func _on_sound_pressed() -> void:
-	sfx.muted = not sfx.muted
+	_on_setting_toggled("sound")
+
+
+# -------------------------------------------------------------------- settings --
+
+func _setting_values() -> Dictionary:
+	return {"sound": not sfx.muted, "reduced_motion": feel.reduced_motion,
+			"large_text": session.get_setting("large_text")}
+
+
+func _on_gear_pressed() -> void:
+	sfx.play("tap")
+	_drag.cancel()
+	_settings.open(_setting_values())
+
+
+func _on_setting_toggled(key: String) -> void:
+	var values: Dictionary = _setting_values()
+	session.set_setting(key, not values[key])
+	_apply_settings()
+	sfx.play("tap")
+
+
+## Makes the game match what is remembered.
+func _apply_settings() -> void:
+	sfx.muted = not session.get_setting("sound")
 	music.set_muted(sfx.muted)
 	_update_sound_button()
-	sfx.play("tap")
+	var calm: bool = session.get_setting("reduced_motion")
+	feel.reduced_motion = calm
+	_board.reduced_motion = calm
+	_drag.reduced_motion = calm
+	_motion_button.text = "Motion: Reduced" if calm else "Motion: Full"
+	_speed_button.text = _t("ui.speed_2") if session.get_setting("fast") else _t("ui.speed_1")
+	_apply_text_size()
+	_settings.refresh(_setting_values())
+
+
+func _grows(control: Control, normal_size: int) -> void:
+	_sized.append([control, normal_size])
+	control.add_theme_font_size_override("font_size", normal_size)
+
+
+func _text_factor() -> float:
+	return LARGE_TEXT if session.get_setting("large_text") else 1.0
+
+
+func _apply_text_size() -> void:
+	for entry: Array in _sized:
+		(entry[0] as Control).add_theme_font_size_override("font_size", roundi(entry[1] * _text_factor()))
+	_board.set_text_scale(_text_factor())
+
+
+func _on_reset_progress() -> void:
+	_drag.cancel()
+	session.reset_progress()
+	_refresh_mission_stars()
 
 
 func _update_sound_button() -> void:
@@ -1083,6 +1175,9 @@ func get_info_lines() -> PackedStringArray:
 			"" if feel.quality.forced_tier < 0 else " (chosen by hand)", feel.quality.average(), feel.quality.percentile(95.0)])
 	extra.append("Effects: %d particles alive of %d" % [feel.particles.count, feel.particles.get_active_limit()])
 	extra.append("Music: %s" % ("playing" if music.is_playing() else ("building" if music_enabled and not music.is_ready() else "off")))
+	extra.append("Save: %s%s" % [["new", "loaded", "recovered from a spare copy", "damaged, started fresh",
+			"from a newer version (not changed)"][session.get_load_status()],
+			", last write failed" if session.has_save_failed() else ""])
 	extra.append("Picture: %s%s" % [render_mode, "" if _flat_reason.is_empty() else " (%s)" % _flat_reason])
 	extra.append_array(_probe_log)
 	var camera: Camera3D = _yard.get_camera()
@@ -1164,11 +1259,7 @@ func _on_quality_pressed() -> void:
 
 
 func _on_motion_pressed() -> void:
-	sfx.play("tap")
-	feel.reduced_motion = not feel.reduced_motion
-	_board.reduced_motion = feel.reduced_motion
-	_drag.reduced_motion = feel.reduced_motion
-	_motion_button.text = "Motion: Reduced" if feel.reduced_motion else "Motion: Full"
+	_on_setting_toggled("reduced_motion")
 
 
 func _on_tier_changed(tier: int) -> void:
@@ -1211,6 +1302,18 @@ func get_star_scale(index: int) -> float:
 
 func get_pop_count() -> int:
 	return _pops.size()
+
+
+func get_redo_button() -> Button:
+	return _redo_button
+
+
+func get_gear_button() -> Button:
+	return _gear_button
+
+
+func get_settings_panel() -> SettingsPanel:
+	return _settings
 
 
 func get_board() -> ProgramBoard:

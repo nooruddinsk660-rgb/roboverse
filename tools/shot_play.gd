@@ -21,6 +21,7 @@ func _initialize() -> void:
 	root.size = Vector2i(width, height)
 	await process_frame
 	var screen: GameScreen = load("res://scenes/game/game_screen.tscn").instantiate()
+	screen.save_path = GameScreen.NO_SAVE
 	root.add_child(screen)
 	for _i: int in 4:
 		await process_frame

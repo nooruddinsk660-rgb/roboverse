@@ -25,6 +25,11 @@ var _driver: SimDriver = null
 var _program_run: Program = null
 var _last_report: RunReport = null
 var _best: Dictionary = {}
+## What is remembered. Without a store (tests, tools) it lives only in memory.
+var _save: SaveData = SaveData.new()
+var _store: SaveStore = null
+var _load_status: int = SaveStore.Status.NEW
+var _save_failed: bool = false
 
 
 ## `campaign` and `text` are injected so tests can use small fixtures; use
@@ -50,6 +55,52 @@ static func create_default() -> GameSession:
 	return session
 
 
+# ----------------------------------------------------------------------- saving --
+
+## Loads what was remembered and keeps it up to date from now on.
+func attach_store(store: SaveStore) -> void:
+	_store = store
+	var loaded: SaveStore.Loaded = store.load_data()
+	_save = loaded.data
+	_load_status = loaded.status
+	_best = _save.stars.duplicate()
+
+
+func get_load_status() -> int:
+	return _load_status
+
+
+func has_save_failed() -> bool:
+	return _save_failed
+
+
+func get_last_mission_id() -> String:
+	if _campaign.has_mission(_save.last_mission):
+		return _save.last_mission
+	return get_mission_ids()[0]
+
+
+func get_setting(key: String) -> bool:
+	return _save.settings[key]
+
+
+func set_setting(key: String, value: bool) -> void:
+	_save.settings[key] = value
+	_persist()
+
+
+## Erases stars and programs and goes back to the first mission.
+func reset_progress() -> void:
+	_save.clear_progress()
+	_best.clear()
+	open_mission(get_mission_ids()[0])  # opening a mission writes the file
+
+
+func _persist() -> void:
+	if _store != null:
+		_save_failed = not _store.write(_save)
+
+
 # --------------------------------------------------------------------- missions --
 
 func get_campaign() -> Campaign:
@@ -68,12 +119,16 @@ func get_mission_ids() -> Array[String]:
 	return _campaign.all_mission_ids()
 
 
-## Opens a mission with an empty program. Returns false for an unknown id.
+## Opens a mission with the program last built for it. Returns false for an unknown id.
 func open_mission(mission_id: String) -> bool:
 	if _campaign == null or not _campaign.has_mission(mission_id):
 		return false
 	_mission = _campaign.get_mission(mission_id)
 	_editor = ProgramEditor.new(_mission.rules)
+	if _save.programs.has(mission_id):
+		_editor.load_from_dict(_save.programs[mission_id])  # refused if it breaks the rules
+	_save.last_mission = mission_id
+	_persist()
 	_editor.program_changed.connect(_on_program_changed)
 	_tracker = HintTracker.new()
 	_tracker.changed.connect(_on_tracker_changed)
@@ -85,6 +140,8 @@ func open_mission(mission_id: String) -> bool:
 	_driver = SimDriver.new()
 	add_child(_driver)
 	_driver.run_finished.connect(_on_driver_finished)
+	if _save.settings["fast"]:
+		_driver.set_speed(SimDriver.SPEED_2X)
 	mission_opened.emit(mission_id)
 	return true
 
@@ -210,7 +267,10 @@ func get_last_report() -> RunReport:
 
 
 func set_speed(multiplier: int) -> bool:
-	return _driver != null and _driver.set_speed(multiplier)
+	if _driver == null or not _driver.set_speed(multiplier):
+		return false
+	set_setting("fast", multiplier == SimDriver.SPEED_2X)
+	return true
 
 
 func get_speed() -> int:
@@ -262,6 +322,12 @@ func _edit(result: EditResult) -> EditResult:
 
 
 func _on_program_changed(_kind: int, _block_id: String) -> void:
+	var program: Program = _editor.get_program()
+	if program.blocks.is_empty():
+		_save.programs.erase(_mission.id)
+	else:
+		_save.programs[_mission.id] = program.to_dict()
+	_persist()
 	# Editing after a run puts Pip back at the start and clears the old result.
 	if _driver != null and (_last_report != null or _driver.get_runner().is_loaded()):
 		_driver.reset()
@@ -291,6 +357,9 @@ func _publish(report: RunReport, program: Program) -> void:
 	_last_report = report
 	if not report.refused:
 		_best[_mission.id] = MissionScore.merge(get_best_mask(_mission.id), report.score.earned_mask())
+		if _best[_mission.id] > 0:
+			_save.stars[_mission.id] = _best[_mission.id]
+			_persist()
 	_tracker.record_run(report.score, program)
 	run_finished.emit(report)
 

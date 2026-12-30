@@ -158,5 +158,18 @@
   "ui.add_inside": "Blocks go inside this Repeat",
   "ui.times": "times",
   "ui.drop_remove": "Drop here to remove",
-  "ui.pass_of": "{pass} of {total}"
+  "ui.pass_of": "{pass} of {total}",
+  "ui.redo": "Redo",
+  "ui.settings": "Settings",
+  "ui.motion_full": "Motion: full",
+  "ui.motion_less": "Motion: less",
+  "ui.text_normal": "Text: normal",
+  "ui.text_large": "Text: large",
+  "ui.start_over": "Start over (grown-ups)",
+  "ui.close": "Close",
+  "ui.grownups": "Grown-ups only",
+  "ui.gate_question": "What is {a} times {b}?",
+  "ui.erase_question": "Erase all stars and programs?",
+  "ui.keep": "Keep them",
+  "ui.erase": "Erase"
 }

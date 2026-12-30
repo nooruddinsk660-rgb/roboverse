@@ -1,5 +1,12 @@
 # Changelog
 
+## R3: saving (awaiting phone check)
+
+- Stars, a program per mission, last mission and settings survive closing or killing the game.
+- Damaged files fall back to a spare copy.
+- Settings panel, large text, grown-up gated "Start over", Redo button.
+- Fixed: speed 2x was silently dropped on a new mission while the button still showed it.
+
 ## R2: drag and drop and a new look (awaiting phone check)
 
 - Drag blocks from the palette, reorder, move into and out of a Repeat, drag to a bin.

@@ -211,3 +211,5 @@ GitHub: Actions -> **android-debug-apk** -> Run workflow -> download artifact `r
 ## Update, 30 December 2026
 
 R2 is built (see `docs/phases/R2_DRAG`), 1,326 tests pass in the sandbox. It is **not** verified on the Moto g45 yet. Next: check the recording against the R2 device checklist, fix what it shows, then R3.
+
+R3 (saving) is also built, see `docs/phases/R3_SAVE`; neither R2 nor R3 is verified on the phone. Next: check both on the Moto g45, then R4.

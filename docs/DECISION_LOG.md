@@ -251,3 +251,13 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D81. Interface surfaces are painted from maths into nine-patch textures; no shaders.** One bundled font (Fredoka 600, SIL OFL, licence shipped in the app).
 
 **D82. Yard detail stays inside the draw budget:** one hardware mesh and one baked contact-shadow mesh (10 draws, under 3,000 triangles).
+
+**D83. One JSON save at `user://save.json`, written as tmp, spare, then rename.** Loading tries the file, the tmp, then the spare. A save from a newer version is never overwritten.
+
+**D84. Nothing in a save file is trusted.** Each entry is checked alone; programs go through the normal parser and mission rules.
+
+**D85. Save at once on every edit, star, setting and mission change.** No autosave timer and nothing to lose on a kill.
+
+**D86. No migration code yet: version 1 is the first.** Version 2 must add a step from 1 and a test with a real version 1 file.
+
+**D87. "Start over" sits behind a multiplication question in a fixed rotation and a second confirm.** It is friction, not security. It keeps settings.

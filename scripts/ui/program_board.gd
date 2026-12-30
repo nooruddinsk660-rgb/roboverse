@@ -76,6 +76,8 @@ static func _stack(result: Layout, blocks: Array[BlockNode], parent: String, x: 
 
 
 var reduced_motion: bool = false
+var _text_scale: float = 1.0
+const TILE_FONT: int = 23
 var _blocks: Array[BlockNode] = []
 var _names: Callable
 var _times_word: String = "times"
@@ -106,6 +108,13 @@ func configure(names: Callable, times_word: String, note_text: String) -> void:
 	_names = names
 	_times_word = times_word
 	_note_text = note_text
+
+
+## The large-text setting grows the words on the program's tiles.
+func set_text_scale(factor: float) -> void:
+	_text_scale = factor
+	for id: String in _tiles:
+		(_tiles[id] as BlockTile).add_theme_font_size_override("font_size", roundi(TILE_FONT * factor))
 
 
 func set_program(blocks: Array[BlockNode], selected: String, destination: String) -> void:
@@ -141,6 +150,7 @@ func _make_tile(id: String) -> void:
 	tile.block_type = _types[id]
 	tile.seed_value = hash(id)
 	add_child(tile)
+	tile.add_theme_font_size_override("font_size", roundi(TILE_FONT * _text_scale))
 	var is_repeat: bool = _types[id] == ProgramSchema.TYPE_REPEAT
 	tile.pressed.connect(func() -> void: chip_pressed.emit(id, is_repeat))
 	_tiles[id] = tile

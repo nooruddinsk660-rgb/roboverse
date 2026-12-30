@@ -438,7 +438,7 @@ func test_text_is_plain_and_finished() -> void:
 	var table: Translations = _translations()
 	# Check the text as the child sees it: placeholders replaced by typical short values.
 	var sample: Dictionary = {"instruction": 12, "block": "Move Forward", "pass": 5, "total": 9,
-			"suggested": "Turn Right", "par": 10, "min": 2, "max": 9, "limit": 64}
+			"suggested": "Turn Right", "par": 10, "min": 2, "max": 9, "limit": 64, "a": 12, "b": 8}
 	for key: Variant in table.keys():
 		var text: String = table.format(key, sample)
 		for banned: String in ["todo", "tbd", "lorem", "xxx", "placeholder", "fixme"]:
