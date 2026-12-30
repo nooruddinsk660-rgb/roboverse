@@ -135,6 +135,14 @@ func tap_add(block_type: String) -> EditResult:
 	return _edit(_editor.tap_add(block_type) if _can_edit() else EditResult.success(false))
 
 
+func add_block(block_type: String, parent_id: String, index: int) -> EditResult:
+	return _edit(_editor.add_block(block_type, parent_id, index) if _can_edit() else EditResult.success(false))
+
+
+func move_block(block_id: String, parent_id: String, index: int) -> EditResult:
+	return _edit(_editor.move_block(block_id, parent_id, index) if _can_edit() else EditResult.success(false))
+
+
 func delete_selected() -> EditResult:
 	return _edit(_editor.delete_selected() if _can_edit() else EditResult.success(false))
 

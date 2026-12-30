@@ -1,5 +1,12 @@
 # Changelog
 
+## R2: drag and drop and a new look (awaiting phone check)
+
+- Drag blocks from the palette, reorder, move into and out of a Repeat, drag to a bin.
+- Execution cursor and Repeat pass counter.
+- Interlocking painted tiles with icons, wood-and-steel panels, Fredoka font.
+- Yard: wooden rail, brass corners, rivets, soft contact shadows.
+
 ## Unreleased
 
 ### Added (M2, component 5: hints and failure feedback; logic only)

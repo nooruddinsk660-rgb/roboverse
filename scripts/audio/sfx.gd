@@ -6,7 +6,7 @@ extends RefCounted
 ## clean starts and ends, and that the motor loops without a click.
 
 const RATE: int = 22050
-const NAMES: Array[String] = ["place", "tap", "nope", "bump", "bolt", "success", "hint", "motor", "star"]
+const NAMES: Array[String] = ["place", "tap", "nope", "bump", "bolt", "success", "hint", "motor", "star", "pickup", "drop", "tick", "trash"]
 
 static var _cache: Dictionary = {}
 
@@ -38,6 +38,14 @@ static func _make(sound: String) -> AudioStreamWAV:
 			return _wav(_notes([[784.0, 0.1, 0.8], [988.0, 0.16, 0.9]], 0.38))
 		"star":
 			return _wav(_notes([[1046.5, 0.28, 0.9]], 0.42))
+		"pickup":
+			return _wav(_notes([[587.0, 0.05, 0.9], [880.0, 0.07, 0.8]], 0.4))
+		"drop":
+			return _wav(_notes([[392.0, 0.05, 0.5], [784.0, 0.08, 0.9]], 0.5))
+		"tick":
+			return _wav(_notes([[1320.0, 0.046, 0.7]], 0.28))
+		"trash":
+			return _wav(_notes([[440.0, 0.06, 0.8], [294.0, 0.07, 0.8], [196.0, 0.12, 0.9]], 0.45))
 		"motor":
 			return _motor()
 	return null

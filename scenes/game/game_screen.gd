@@ -22,9 +22,13 @@ var _title_label: Label = null
 var _task_label: Label = null
 var _mission_buttons: Array[Button] = []
 var _mission_stars: Array[HBoxContainer] = []
-var _palette_row: HFlowContainer = null
+var _palette_row: GridContainer = null
 var _palette_buttons: Dictionary = {}
-var _program_box: VBoxContainer = null
+var _board: ProgramBoard = null
+var _scroll: ScrollContainer = null
+var _controls_box: VBoxContainer = null
+var _drag: BlockDragController = null
+var _show_glow_in: int = -1
 var _count_label: Label = null
 var _empty_label: Label = null
 var _feedback_panel: PanelContainer = null
@@ -106,6 +110,7 @@ func _ready() -> void:
 	_build_ui()
 	_yard.set_feel(feel)
 	_flat.set_feel(feel)
+	_build_drag()
 	_confetti = ScreenConfetti.new()
 	_confetti.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_confetti)  # added last, so it is drawn in front of everything
@@ -169,6 +174,18 @@ func _build_ui() -> void:
 	_build_result_overlay()
 
 
+func _build_drag() -> void:
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(layer)
+	_drag = BlockDragController.new()
+	add_child(_drag)
+	_drag.setup(session, _board, _scroll, layer, _controls_box, sfx, _t("ui.drop_remove"))
+	_drag.placed.connect(_on_block_placed)
+	_board.tile_added.connect(_drag.watch)
+
+
 func _build_top_bar(parent: Control) -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
@@ -209,7 +226,7 @@ func _build_top_bar(parent: Control) -> void:
 func _build_view(parent: Control, header: Control) -> void:
 	# Mission name and task sit ABOVE the picture, so they never hide part of the yard.
 	var title_panel := PanelContainer.new()
-	title_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.13, 0.17, 0.23), GameTheme.PANEL_EDGE))
+	title_panel.add_theme_stylebox_override("panel", UiSkin.bench())
 	header.add_child(title_panel)
 	var title_box := HBoxContainer.new()
 	title_box.add_theme_constant_override("separation", 14)
@@ -262,10 +279,10 @@ func _build_side(side: PanelContainer) -> void:
 	column.add_theme_constant_override("separation", 8)
 	side.add_child(column)
 
-	column.add_child(_small_label(_t("ui.blocks")))
-	_palette_row = HFlowContainer.new()
+	_palette_row = GridContainer.new()
+	_palette_row.columns = 2
 	_palette_row.add_theme_constant_override("h_separation", 8)
-	_palette_row.add_theme_constant_override("v_separation", 8)
+	_palette_row.add_theme_constant_override("v_separation", 10)
 	column.add_child(_palette_row)
 
 	var header := HBoxContainer.new()
@@ -276,22 +293,24 @@ func _build_side(side: PanelContainer) -> void:
 	_count_label = _small_label("")
 	header.add_child(_count_label)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
 	var scroll_box := VBoxContainer.new()
 	scroll_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(scroll_box)
-	_program_box = VBoxContainer.new()
-	_program_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_program_box.add_theme_constant_override("separation", 6)
-	scroll_box.add_child(_program_box)
+	_scroll.add_child(scroll_box)
+	_board = ProgramBoard.new()
+	_board.configure(session.block_name, _t("ui.times"), _t("ui.add_inside"))
+	_board.chip_pressed.connect(_on_chip_pressed)
+	_board.repeat_changed.connect(_on_repeat_changed)
+	scroll_box.add_child(_board)
 	_empty_label = Label.new()
 	_empty_label.text = _t("ui.empty_program")
 	_empty_label.add_theme_color_override("font_color", GameTheme.INK_DIM)
 	_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scroll_box.add_child(_empty_label)
+	scroll_box.move_child(_empty_label, 0)
 
 	_feedback_panel = PanelContainer.new()
 	_feedback_panel.visible = false
@@ -311,9 +330,12 @@ func _build_side(side: PanelContainer) -> void:
 	_hint_label.visible = false
 	column.add_child(_hint_label)
 
+	_controls_box = VBoxContainer.new()
+	_controls_box.add_theme_constant_override("separation", 10)
+	column.add_child(_controls_box)
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 8)
-	column.add_child(top_row)
+	_controls_box.add_child(top_row)
 	_run_button = Button.new()
 	_run_button.text = _t("ui.run")
 	_run_button.custom_minimum_size = Vector2(0, 76)
@@ -329,7 +351,7 @@ func _build_side(side: PanelContainer) -> void:
 
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 8)
-	column.add_child(bottom_row)
+	_controls_box.add_child(bottom_row)
 	_undo_button = _control_button(_t("ui.undo"), _on_undo_pressed, 0)
 	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom_row.add_child(_undo_button)
@@ -352,7 +374,7 @@ func _build_result_overlay() -> void:
 	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view_holder.add_child(_overlay_layer)
 	_result_panel = PanelContainer.new()
-	_result_panel.add_theme_stylebox_override("panel", GameTheme.box(Color(0.1, 0.13, 0.18, 0.96), GameTheme.WARN, 3))
+	_result_panel.add_theme_stylebox_override("panel", UiSkin.bench())
 	_overlay_layer.add_child(_result_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -422,6 +444,10 @@ func _on_mission_button(mission_id: String) -> void:
 
 
 func _on_mission_opened(_mission_id: String) -> void:
+	_drag.cancel()
+	_board.set_program([] as Array[BlockNode], "", "")
+	_board.set_active("")
+	_scroll.scroll_vertical = 0
 	var mission: MissionDefinition = session.get_mission()
 	_yard.show_mission(mission.grid, mission.start_heading)
 	_yard.bind_kernel(session.get_kernel())
@@ -464,14 +490,15 @@ func _rebuild_palette() -> void:
 		child.queue_free()
 	_palette_buttons.clear()
 	for entry: PaletteEntry in session.get_editor().get_palette():
-		var button := Button.new()
-		button.text = session.block_name(entry.type)
-		button.custom_minimum_size = Vector2(150, TARGET)
-		button.add_theme_font_size_override("font_size", 23)
-		GameTheme.apply_button_look(button, GameTheme.block_color(entry.type), GameTheme.BLOCK_INK)
-		button.pressed.connect(_on_palette_pressed.bind(entry.type))
-		_palette_row.add_child(button)
-		_palette_buttons[entry.type] = button
+		var tile := BlockTile.new()
+		tile.seed_value = hash(entry.type)
+		tile.setup(entry.type, session.block_name(entry.type))
+		tile.custom_minimum_size = Vector2(0, TARGET)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.pressed.connect(_on_palette_pressed.bind(entry.type))
+		_palette_row.add_child(tile)
+		_palette_buttons[entry.type] = tile
+		_drag.watch(tile)
 
 
 ## Tells the 3D camera where on the screen the picture may appear.
@@ -492,6 +519,8 @@ func _update_region_later() -> void:
 # ----------------------------------------------------------------- the program --
 
 func _on_palette_pressed(block_type: String) -> void:
+	if _drag.eats_tap():
+		return
 	if not session.is_running():
 		_pop_block_id = "pending"  # the chip built by this edit will pop
 	var result: EditResult = session.tap_add(block_type)
@@ -515,84 +544,34 @@ func _on_history_changed(_can_undo: bool, _can_redo: bool) -> void:
 
 
 func _refresh_program() -> void:
-	for child: Node in _program_box.get_children():
-		_program_box.remove_child(child)
-		child.queue_free()
+	var editor: ProgramEditor = session.get_editor()
+	var program: Program = editor.get_program()
+	_board.set_program(program.blocks, editor.get_selected_id(), editor.get_destination_id())
 	_chips.clear()
-	_pops.clear()  # the old chips are gone, so their pops go with them
-	_number = 0
-	var program: Program = session.get_editor().get_program()
-	for block: BlockNode in program.blocks:
-		_program_box.add_child(_build_chip(block))
+	_pops.clear()
+	for id: String in _board.get_tile_ids():
+		_chips[id] = _board.get_tile(id)
+	if _pop_block_id == "pending" and _chips.has(editor.get_selected_id()):
+		_pop(editor.get_selected_id())
 	_empty_label.visible = program.blocks.is_empty()
 	_update_buttons()
 
 
-func _build_chip(block: BlockNode) -> Control:
-	_number += 1
-	var number: int = _number
-	var editor: ProgramEditor = session.get_editor()
-	var selected: bool = editor.get_selected_id() == block.id
-	var fill: Color = GameTheme.block_color(block.type)
-	var button := Button.new()
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(0, TARGET)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 25)
-	button.text = "%d    %s" % [number, session.block_name(block.type)]
-	GameTheme.apply_button_look(button, fill, GameTheme.BLOCK_INK)
-	if selected:
-		button.add_theme_stylebox_override("normal", GameTheme.box(fill, Color.WHITE, 5))
-	button.pressed.connect(_on_chip_pressed.bind(block.id, block.is_repeat()))
-	_chips[block.id] = button
-	if _pop_block_id == "pending" and selected:
-		var spring := Spring.new(20.0, 0.45, 1.16)
-		spring.target = 1.0
-		_pops[button] = spring
-	if not block.is_repeat():
-		return button
+func _pop(block_id: String) -> void:
+	if not _chips.has(block_id) or feel.reduced_motion:
+		return
+	var spring := Spring.new(20.0, 0.45, 1.12)
+	spring.target = 1.0
+	_pops[_chips[block_id]] = spring
 
-	var holder := VBoxContainer.new()
-	holder.add_theme_constant_override("separation", 4)
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 6)
-	header.add_child(button)
-	var minus := _control_button("-", _on_repeat_changed.bind(block.id, -1), TARGET)
-	header.add_child(minus)
-	var count := Label.new()
-	count.text = "%d %s" % [block.count, _t("ui.times")]
-	count.custom_minimum_size = Vector2(96, 0)
-	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	header.add_child(count)
-	var plus := _control_button("+", _on_repeat_changed.bind(block.id, 1), TARGET)
-	header.add_child(plus)
-	holder.add_child(header)
 
-	var body_row := HBoxContainer.new()
-	var bar := ColorRect.new()
-	bar.color = GameTheme.REPEAT
-	bar.custom_minimum_size = Vector2(10, 0)
-	body_row.add_child(bar)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 4)
-	var inner := MarginContainer.new()
-	inner.add_theme_constant_override("margin_left", 12)
-	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inner.add_child(body)
-	body_row.add_child(inner)
-	for child: BlockNode in block.body:
-		body.add_child(_build_chip(child))
-	if editor.get_destination_id() == block.id:
-		var note := _small_label(_t("ui.add_inside"))
-		note.add_theme_color_override("font_color", GameTheme.WARN)
-		body.add_child(note)
-	holder.add_child(body_row)
-	return holder
+func _on_block_placed(block_id: String) -> void:
+	_pop(block_id)
 
 
 func _on_chip_pressed(block_id: String, is_repeat: bool) -> void:
+	if _drag.eats_tap():
+		return
 	sfx.play("tap")
 	if is_repeat:
 		var editor: ProgramEditor = session.get_editor()
@@ -637,7 +616,7 @@ func _update_buttons() -> void:
 			# Only a running program locks a block. When a block cannot be added (the
 			# program is full) it is dimmed but still tappable, so a tap explains why.
 			button.disabled = running
-			button.self_modulate = Color(1, 1, 1, 0.55) if not entry.enabled else Color.WHITE
+			(button as BlockTile).set_dim(not entry.enabled)
 
 
 func _set_editing_enabled(enabled: bool) -> void:
@@ -656,6 +635,7 @@ func _on_run_pressed() -> void:
 
 
 func _on_run_started() -> void:
+	_drag.cancel()
 	_clear_feedback()
 	_hide_result()
 	feel.on_run_started()
@@ -705,6 +685,7 @@ func _on_run_finished(report: RunReport) -> void:
 	_show_feedback(report.lines.what, report.lines.which, report.lines.try_this, GameTheme.WARN)
 	if not report.highlight_block_id.is_empty():
 		_glow_block_id = report.highlight_block_id
+		_show_glow_in = 3  # after the feedback panel has taken its room
 
 
 func _show_result(report: RunReport) -> void:
@@ -798,6 +779,7 @@ func _on_hint_given(hint: Hint, text: String) -> void:
 			_glow_palette_type = hint.action.block_type
 		HintAction.Type.PROGRAM_BLOCK:
 			_glow_block_id = hint.action.block_id
+			_show_glow_in = 3
 		HintAction.Type.RUN_BUTTON:
 			_glow_run = true
 
@@ -859,12 +841,37 @@ func _process(delta: float) -> void:
 		control.modulate = Color(1.0 + 0.55 * pulse, 1.0 + 0.45 * pulse, 1.0 + 0.2 * pulse)
 	_glowing = targets
 
+	_update_cursor()
+	if _show_glow_in > 0:
+		_show_glow_in -= 1
+		if _show_glow_in == 0 and _chips.has(_glow_block_id):
+			_scroll.ensure_control_visible(_chips[_glow_block_id])
 	var kernel: SimKernel = session.get_kernel()
 	if kernel != null and kernel.get_grid() != null and session.is_running():
 		var wheels: Vector2 = kernel.get_wheel_speeds()
 		sfx.set_motor(maxf(absf(wheels.x), absf(wheels.y)))
 	elif sfx != null and sfx.is_motor_on():
 		sfx.stop_motor()
+
+
+# ------------------------------------------------------------- execution cursor --
+
+## Shows which block is running. It only reads the interpreter.
+func _update_cursor() -> void:
+	var block_id: String = ""
+	var repeat_id: String = ""
+	var pass_text: String = ""
+	if session.is_running():
+		var interpreter: ProgramInterpreter = session.get_driver().get_runner().get_interpreter()
+		block_id = interpreter.get_current_block_id()
+		if block_id.is_empty():  # one tick between two commands: hold, so it never flickers
+			block_id = _board.get_active_id()
+		repeat_id = interpreter.get_active_repeat_id()
+		if not repeat_id.is_empty():
+			pass_text = session.get_text().format("ui.pass_of", {
+				"pass": interpreter.get_active_repeat_iteration(), "total": interpreter.get_active_repeat_total()})
+	if _board.set_active(block_id, repeat_id, pass_text) and _chips.has(block_id):
+		_scroll.ensure_control_visible(_chips[block_id])
 
 
 # ------------------------------------------------------------------- safe area --
@@ -1159,6 +1166,8 @@ func _on_quality_pressed() -> void:
 func _on_motion_pressed() -> void:
 	sfx.play("tap")
 	feel.reduced_motion = not feel.reduced_motion
+	_board.reduced_motion = feel.reduced_motion
+	_drag.reduced_motion = feel.reduced_motion
 	_motion_button.text = "Motion: Reduced" if feel.reduced_motion else "Motion: Full"
 
 
@@ -1202,6 +1211,18 @@ func get_star_scale(index: int) -> float:
 
 func get_pop_count() -> int:
 	return _pops.size()
+
+
+func get_board() -> ProgramBoard:
+	return _board
+
+
+func get_drag() -> BlockDragController:
+	return _drag
+
+
+func get_program_scroll() -> ScrollContainer:
+	return _scroll
 
 
 func get_confetti() -> ScreenConfetti:

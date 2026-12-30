@@ -52,9 +52,83 @@ static func build(grid: WorldGrid) -> Yard:
 	yard.table_mesh = _mesh_instance("Table", table_tool, Look.table_material())
 	yard.add_child(yard.table_mesh)
 
+	_add_frame_and_rivets(yard, grid)
+	_add_contact_shadows(yard, grid)
 	_add_goal(yard, grid.get_goal())
 	_add_bolt(yard, grid)
 	return yard
+
+
+## A wooden rail with brass corners round the yard, and rivets on the steel walls.
+static func _add_frame_and_rivets(yard: Yard, grid: WorldGrid) -> void:
+	var metal := SurfaceTool.new()
+	metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = Yard.TILE * 0.5
+	var x0: float = -half
+	var z0: float = -half
+	var x1: float = (grid.get_width() - 1) * Yard.TILE + half
+	var z1: float = (grid.get_height() - 1) * Yard.TILE + half
+	var rail: float = 0.2
+	var honey := Color("c9853f")
+	for bar: Array in [[x0 - rail, z0 - rail, x1 + rail, z0], [x0 - rail, z1, x1 + rail, z1 + rail],
+			[x0 - rail, z0, x0, z1], [x1, z0, x1 + rail, z1]]:
+		MeshKit.bevel_box(metal, Vector3(bar[0], -0.15, bar[1]), Vector3(bar[2], 0.09, bar[3]), 0.06,
+				honey.darkened(0.45), honey, honey.lightened(0.35))
+	var brass: Color = Look.BOLT_GOLD
+	for corner: Vector2 in [Vector2(x0 - rail, z0 - rail), Vector2(x1, z0 - rail), Vector2(x0 - rail, z1), Vector2(x1, z1)]:
+		MeshKit.bevel_box(metal, Vector3(corner.x - 0.02, -0.02, corner.y - 0.02),
+				Vector3(corner.x + rail + 0.02, 0.13, corner.y + rail + 0.02), 0.04,
+				brass.darkened(0.45), brass, brass.lightened(0.45))
+	for y: int in grid.get_height():
+		for x: int in grid.get_width():
+			if not grid.is_wall(x, y):
+				continue
+			for side: float in [-0.29, 0.29]:  # two opposite corners keep the triangle budget
+				var at := Vector3(x + side, Yard.WALL_HEIGHT, y + side)
+				MeshKit.bevel_box(metal, at + Vector3(-0.05, -0.02, -0.05), at + Vector3(0.05, 0.028, 0.05), 0.0,
+						Color("4a5568"), Color("dbe4f0"), Color.WHITE)
+	yard.add_child(_mesh_instance("Hardware", metal, Look.vertex_coloured(0.25, 0.35)))
+
+
+## Soft darkening on the floor along every wall, baked into one mesh, so walls
+## look like they stand on the floor without any real shadows.
+static func _add_contact_shadows(yard: Yard, grid: WorldGrid) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = Yard.TILE * 0.5
+	var reach: float = 0.24
+	var lift: float = 0.004
+	var dark := Color(0.12, 0.06, 0.02, 0.42)
+	var clear := Color(0.12, 0.06, 0.02, 0.0)
+	var quads: int = 0
+	for y: int in grid.get_height():
+		for x: int in grid.get_width():
+			if grid.is_wall(x, y):
+				continue
+			for side: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var next := Vector2i(x, y) + side
+				var inside: bool = next.x >= 0 and next.y >= 0 and next.x < grid.get_width() and next.y < grid.get_height()
+				if inside and not grid.is_wall(next.x, next.y):
+					continue
+				var out := Vector3(side.x, 0, side.y)
+				var along := Vector3(side.y, 0, side.x)
+				var edge := Vector3(x, lift, y) + out * half
+				var points: Array[Vector3] = [edge - along * half, edge + along * half,
+						edge + along * half - out * reach, edge - along * half - out * reach]
+				var colours: Array[Color] = [dark, dark, clear, clear]
+				for index: int in [0, 1, 2, 0, 2, 3]:
+					tool.set_normal(Vector3.UP)
+					tool.set_color(colours[index])
+					tool.add_vertex(points[index])
+				quads += 1
+	if quads == 0:
+		return
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	yard.add_child(_mesh_instance("ContactShadows", tool, material))
 
 
 static func _mesh_instance(node_name: String, tool: SurfaceTool, material: Material) -> MeshInstance3D:

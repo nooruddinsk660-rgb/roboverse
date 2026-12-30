@@ -140,7 +140,7 @@
   "ui.blocks": "Blocks",
   "ui.program": "Pip's program",
   "ui.blocks_used": "{used} of {limit} blocks",
-  "ui.empty_program": "Tap a block above to add it.",
+  "ui.empty_program": "Tap or drag a block here.",
   "ui.run": "Run",
   "ui.running": "Running...",
   "ui.reset": "Reset",
@@ -156,5 +156,7 @@
   "ui.again": "Play again",
   "ui.complete": "Mission complete!",
   "ui.add_inside": "Blocks go inside this Repeat",
-  "ui.times": "times"
+  "ui.times": "times",
+  "ui.drop_remove": "Drop here to remove",
+  "ui.pass_of": "{pass} of {total}"
 }

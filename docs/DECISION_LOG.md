@@ -237,3 +237,17 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D74. A celebration must be seen.** Confetti is also drawn in front of the results panel.
 
 **D75. Reduced motion is a first-class switch.** It removes particles, shake, camera motion and confetti.
+
+**D76. The program is drawn by its own board, not by containers.** Layout is a pure function; tiles glide to it, so gaps can open under a finger and tests can check the geometry.
+
+**D77. A finger aims at the layout without the gap, half a row above itself.** The targets never move because of the gap, so the marker cannot flicker.
+
+**D78. A held tile is at most 240 wide and shrinks over the bin,** so it never hides where it is going.
+
+**D79. A vertical pull on a long program scrolls; holding still or pulling sideways picks up.** A cancelled touch never edits.
+
+**D80. The execution cursor shows movement, a rim and a pointer, not colour alone,** and holds through the one tick between two commands.
+
+**D81. Interface surfaces are painted from maths into nine-patch textures; no shaders.** One bundled font (Fredoka 600, SIL OFL, licence shipped in the app).
+
+**D82. Yard detail stays inside the draw budget:** one hardware mesh and one baked contact-shadow mesh (10 draws, under 3,000 triangles).

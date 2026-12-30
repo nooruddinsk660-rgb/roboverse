@@ -207,3 +207,7 @@ GitHub: Actions -> **android-debug-apk** -> Run workflow -> download artifact `r
 2. Unzip, install Godot, run the suite: expect **1,289 passing**. Report the real result.
 3. Ask Noor, in one short message, for a screen recording of the latest build from the Moto g45 (with the "i" panel if the picture is flat or empty).
 4. If the recording shows a problem, fix that first. Otherwise finish R2 (section 8).
+
+## Update, 30 December 2026
+
+R2 is built (see `docs/phases/R2_DRAG`), 1,326 tests pass in the sandbox. It is **not** verified on the Moto g45 yet. Next: check the recording against the R2 device checklist, fix what it shows, then R3.
