@@ -63,7 +63,7 @@ func go(where: String, arg: int = 0) -> void:
 			where = "home"
 		"next":
 			if session.get_mission_number() >= session.get_mission_ids().size():
-				where = "map"
+				where = "finale"
 			else:
 				where = "brief"
 				arg = session.get_mission_number()  # numbers start at 1
@@ -103,6 +103,7 @@ func _make(where: String, arg: int) -> Control:
 			(made as Pages.Brief).index = arg
 		"garage": made = Pages.Garage.new()
 		"journal": made = Pages.Journal.new()
+		"finale": made = Pages.Finale.new()
 		"parent": made = Pages.Parent.new()
 	made.go.connect(func(to: String, value: int) -> void: go.call_deferred(to, value))
 	add_child(made)

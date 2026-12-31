@@ -39,6 +39,10 @@ var start_mission: String = ""
 var _map_button: Button = null
 var _result_map_button: Button = null
 var _stars_before: int = 0
+var brain := PipBrain.new()
+var _pip: PipCorner = null
+var _was_new: bool = false
+var _said_first: bool = false
 const NO_SAVE: String = "none"
 var _redo_button: Button = null
 var _gear_button: GearButton = null
@@ -320,6 +324,10 @@ func _build_view(parent: Control, header: Control) -> void:
 	_flat.visible = false
 	holder.add_child(_flat)
 	holder.resized.connect(_update_region)
+	_pip = PipCorner.new(PipModel.paint)
+	_pip.tapped.connect(func() -> void: _say("tap"))
+	_grows(_pip.line, 22)
+	parent.add_child(_pip)
 
 	_diag_panel = PanelContainer.new()
 	_diag_panel.visible = false
@@ -520,6 +528,8 @@ func _on_mission_button(mission_id: String) -> void:
 
 
 func _on_mission_opened(_mission_id: String) -> void:
+	_said_first = session.get_editor().get_block_count() > 0
+	brain.stirred()
 	_drag.cancel()
 	_board.set_program([] as Array[BlockNode], "", "")
 	_board.set_active("")
@@ -546,6 +556,7 @@ func _on_mission_opened(_mission_id: String) -> void:
 	_refresh_program()
 	_refresh_mission_stars()
 	_set_editing_enabled(true)
+	_say("hello")
 
 
 func _refresh_mission_stars() -> void:
@@ -579,7 +590,7 @@ func _rebuild_palette() -> void:
 
 ## Tells the 3D camera where on the screen the picture may appear.
 func _update_region() -> void:
-	if _yard == null or _view_holder == null:
+	if _yard == null or _view_holder == null or not is_inside_tree():  # a page being swapped out
 		return
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var region: Rect2 = _view_holder.get_global_rect()
@@ -593,6 +604,31 @@ func _update_region_later() -> void:
 
 
 # ----------------------------------------------------------------- the program --
+
+## Pip says and feels something about what just happened.
+func _say(event: String) -> void:
+	var what: Dictionary = brain.say(event, session.get_mission_number())
+	_pip.speak(_t(what["key"]), what["mood"])
+	if not (what["sound"] as String).is_empty():
+		sfx.play(what["sound"])
+
+
+func get_result_text() -> String:
+	return _result_what.text
+
+
+func get_pip() -> PipCorner:
+	return _pip
+
+
+## Large words plus a feedback message leave little room: the palette then
+## shrinks to one row of icons.
+func _fit_palette() -> void:
+	var tight: bool = session.get_setting("large_text") and _feedback_panel.visible
+	_palette_row.columns = 4 if tight else 2
+	for type: String in _palette_buttons:
+		(_palette_buttons[type] as BlockTile).text = "" if tight else session.block_name(type)
+
 
 func _on_palette_pressed(block_type: String) -> void:
 	if _drag.eats_tap():
@@ -609,6 +645,10 @@ func _on_program_edited() -> void:
 	_clear_glow()
 	_hide_result()
 	_refresh_program()
+	brain.stirred()
+	if not _said_first and session.get_editor().get_block_count() == 1:
+		_said_first = true
+		_say("first_block")
 
 
 func _on_selection_changed(_selected: String, _destination: String) -> void:
@@ -718,6 +758,9 @@ func _on_run_pressed() -> void:
 
 func _on_run_started() -> void:
 	_stars_before = Progress.total_stars(session)
+	_was_new = session.get_best_mask(session.get_mission().id) == 0
+	brain.stirred()
+	_say("run")
 	_drag.cancel()
 	_clear_feedback()
 	_hide_result()
@@ -756,6 +799,7 @@ func _on_run_finished(report: RunReport) -> void:
 		feel.on_success()
 		if not feel.reduced_motion:
 			_confetti.burst(_view_holder.get_global_rect())
+		_say("done" if _was_new else "proud")
 		_show_result(report)
 		return
 	var kind: int = report.message.kind
@@ -763,8 +807,10 @@ func _on_run_finished(report: RunReport) -> void:
 			or kind == FeedbackMessage.Kind.BUMP_AFTER_GOAL:
 		sfx.play("bump")
 		feel.on_bump()
+		_say("bump")
 	else:
 		sfx.play("nope")
+		_say("short")
 	_show_feedback(report.lines.what, report.lines.which, report.lines.try_this, GameTheme.WARN)
 	if not report.highlight_block_id.is_empty():
 		_glow_block_id = report.highlight_block_id
@@ -805,6 +851,13 @@ func _show_result(report: RunReport) -> void:
 			prize.add_theme_color_override("font_color", GameTheme.WARN)
 			_result_lines.add_child(prize)
 	_next_button.visible = session.has_next_mission()
+	if in_app:
+		if _was_new:
+			_result_what.text = _t("pip.done_%d" % session.get_mission_number())
+		var last: bool = not session.has_next_mission()
+		_next_button.visible = true
+		_next_button.text = _t("ui.celebrate" if last else "ui.next")
+	_pip.visible = false  # the result panel needs the room, and speaks for Pip
 	_overlay_layer.visible = true
 	_star_clock = 0.0
 	_star_target = report.stars()
@@ -814,6 +867,8 @@ func _show_result(report: RunReport) -> void:
 
 
 func _hide_result() -> void:
+	if _pip != null:
+		_pip.visible = true
 	_star_clock = -1.0
 	if _confetti != null:
 		_confetti.stop()
@@ -845,12 +900,14 @@ func _show_feedback(what: String, which: String, try_this: String, tint: Color) 
 	_try_label.visible = not try_this.is_empty()
 	_feedback_panel.add_theme_stylebox_override("panel", GameTheme.box(GameTheme.PANEL, tint, 3))
 	_feedback_panel.visible = true
+	_fit_palette()
 
 
 func _clear_feedback() -> void:
 	_feedback_panel.visible = false
 	_hint_label.visible = false
 	_hint_label.text = ""
+	_fit_palette()
 
 
 func _on_edit_refused(text: String) -> void:
@@ -869,6 +926,8 @@ func _on_hint_given(hint: Hint, text: String) -> void:
 	_hint_label.text = text
 	_hint_label.visible = not text.is_empty()
 	_clear_glow()
+	brain.stirred()
+	_say("hint")
 	match hint.action.type:
 		HintAction.Type.PALETTE_BLOCK:
 			_glow_palette_type = hint.action.block_type
@@ -923,6 +982,7 @@ func _apply_settings() -> void:
 	var calm: bool = session.get_setting("reduced_motion")
 	feel.reduced_motion = calm
 	_board.reduced_motion = calm
+	_pip.portrait.reduced_motion = calm
 	_drag.reduced_motion = calm
 	_motion_button.text = "Motion: Reduced" if calm else "Motion: Full"
 	_speed_button.text = _t("ui.speed_2") if session.get_setting("fast") else _t("ui.speed_1")
@@ -943,6 +1003,8 @@ func _apply_text_size() -> void:
 	for entry: Array in _sized:
 		(entry[0] as Control).add_theme_font_size_override("font_size", roundi(entry[1] * _text_factor()))
 	_board.set_text_scale(_text_factor())
+	if _feedback_panel != null and not _palette_buttons.is_empty():
+		_fit_palette()
 
 
 func _on_reset_progress() -> void:
@@ -990,6 +1052,8 @@ func _process(delta: float) -> void:
 	_glowing = targets
 
 	_update_cursor()
+	if brain.advance(delta) and not session.is_running() and not _overlay_layer.visible and not _settings.visible:
+		_say("idle")
 	if _show_glow_in > 0:
 		_show_glow_in -= 1
 		if _show_glow_in == 0 and _chips.has(_glow_block_id):
@@ -1393,3 +1457,9 @@ func _exit_tree() -> void:
 		sfx.stop_motor()
 	if _drag != null:
 		_drag.cancel()
+
+
+## Any touch counts as "still here", so Pip does not nudge a busy child.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		brain.stirred()

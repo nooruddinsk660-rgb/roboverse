@@ -269,3 +269,11 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D90. Mission N+1 opens when N is finished. Paints open at 3, 6, 9, 12 and 15 stars.** Fixed, never random, never lost except by a grown-up's "Start over".
 
 **D91. The grown-ups area holds sound, privacy, support, licences and start over.** Support names no address because none has been decided.
+
+**D92. Pip lives in a corner under the picture: a drawn face and a speech bubble.** It does not depend on the 3D picture.
+
+**D93. Pip's lines take turns in a fixed order, and a long pause gets one gentle nudge only.** No randomness, no nagging.
+
+**D94. A first win gets the story line; a replay does not.** Mission 5 leads to a finale page.
+
+**D95. With large text and a message showing, the palette shrinks to one row of icons.**

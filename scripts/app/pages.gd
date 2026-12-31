@@ -45,9 +45,24 @@ class Home extends Page:
 		var left := VBoxContainer.new()
 		left.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(left)
+		var brain := PipBrain.new()
+		var pip := Button.new()  # tap Pip and it answers
+		pip.custom_minimum_size = Vector2(400, 400)
+		pip.focus_mode = Control.FOCUS_NONE
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			pip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		left.add_child(pip)
+		buttons["pip"] = pip
 		var portrait := PipPortrait.new(Progress.PAINTS[session.get_paint()]["colour"], 400)
 		portrait.reduced_motion = _calm()
-		left.add_child(portrait)
+		portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pip.add_child(portrait)
+		var spoken: Label = _words(left, " ", 28)
+		pip.pressed.connect(func() -> void:
+			var what: Dictionary = brain.say("tap")
+			sfx.play(what["sound"])
+			portrait.react(what["mood"])
+			spoken.text = _t(what["key"]))
 		_words(left, _t("ui.stars_total", {"used": Progress.total_stars(session),
 				"total": session.get_mission_ids().size() * 3}), 30, GameTheme.WARN)
 		var menu := VBoxContainer.new()
@@ -279,3 +294,37 @@ class Parent extends Page:
 		for name: String in Engine.get_license_info():
 			parts.append("%s\n\n%s" % [name, Engine.get_license_info()[name]])
 		return "\n\n----\n\n".join(parts)
+
+
+## The end of World 1: the delivery is done and the child is an engineer.
+class Finale extends Page:
+	var portrait: PipPortrait = null
+
+	func build() -> void:
+		var box: VBoxContainer = _column(8)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		_words(box, _t("ui.finale_title"), 56, GameTheme.WARN)
+		portrait = PipPortrait.new(Progress.PAINTS[session.get_paint()]["colour"], 260)
+		portrait.reduced_motion = _calm()
+		portrait.react("proud")
+		box.add_child(portrait)
+		_words(box, _t("pip.done_5"), 32)
+		var learned := HBoxContainer.new()
+		learned.alignment = BoxContainer.ALIGNMENT_CENTER
+		learned.add_theme_constant_override("separation", 10)
+		box.add_child(learned)
+		for id: String in session.get_mission_ids():
+			var badge: VBoxContainer = _panel(learned)
+			badge.get_parent().custom_minimum_size = Vector2(220, 0)
+			badge.add_child(StarIcon.new(34.0, true))
+			_words(badge, _t("mission.%s.concept" % id), 22)
+		_words(box, _t("ui.finale_line"), 28)
+		var home: Button = _button(box, "home", _t("ui.home"), func() -> void: go.emit("home", 0), GameTheme.GOOD, 80)
+		home.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		home.custom_minimum_size.x = 360
+		var confetti := ScreenConfetti.new()
+		confetti.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(confetti)
+		if not _calm():
+			sfx.play("success")
+			confetti.burst.call_deferred(Rect2(Vector2.ZERO, Vector2(1280, 720)))

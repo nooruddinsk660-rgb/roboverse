@@ -1,5 +1,12 @@
 # Changelog
 
+## R5: Pip comes alive (awaiting phone check)
+
+- Pip has a face, moods, chirps and lines; tap Pip to hear it answer.
+- A story through World 1 and a finale after the last delivery.
+- Fixed: large text plus a feedback message left only one program block in view.
+- Fixed: leaving the mission screen could raise an error from a delayed layout update.
+
 ## R4: screens around the missions (awaiting phone check)
 
 - Welcome, Home, Map with locks, mission briefs, Garage paints, Journal, Grown-ups area.
