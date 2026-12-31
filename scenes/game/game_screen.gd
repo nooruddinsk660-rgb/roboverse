@@ -32,6 +32,13 @@ var _show_glow_in: int = -1
 ## Where progress is kept. Empty means "the normal file" on a device and "nowhere"
 ## without a display (tests); NO_SAVE switches saving off (screenshot tools).
 var save_path: String = ""
+## Set by the app shell: the bench is then one page among several.
+signal leave_requested(where: String)
+var in_app: bool = false
+var start_mission: String = ""
+var _map_button: Button = null
+var _result_map_button: Button = null
+var _stars_before: int = 0
 const NO_SAVE: String = "none"
 var _redo_button: Button = null
 var _gear_button: GearButton = null
@@ -107,19 +114,24 @@ func _ready() -> void:
 		session = GameSession.create_default()
 	if session == null:
 		return
-	add_child(session)
+	if session.get_parent() == null:
+		add_child(session)
 	if save_path.is_empty() and DisplayServer.get_name() != "headless":
 		save_path = SaveStore.DEFAULT_PATH
 	if not save_path.is_empty() and save_path != NO_SAVE:
 		session.attach_store(SaveStore.new(save_path))
-	sfx = SfxPlayer.new()
-	add_child(sfx)
+	if sfx == null:
+		sfx = SfxPlayer.new()
+		add_child(sfx)
 	feel = FeelDirector.new()
 	add_child(feel)
 	feel.bolt_collected.connect(_on_bolt_collected)
 	feel.tier_changed.connect(_on_tier_changed)
-	music = MusicDirector.new()
-	add_child(music)
+	if music == null:
+		music = MusicDirector.new()
+		add_child(music)
+	else:
+		music_enabled = false  # the app already built it
 	_build_ui()
 	_yard.set_feel(feel)
 	_flat.set_feel(feel)
@@ -143,7 +155,9 @@ func _ready() -> void:
 	add_child(_settings)
 	move_child(_settings, _confetti.get_index())  # the confetti stays in front of everything
 	_apply_settings()
-	session.open_mission(session.get_last_mission_id())
+	if in_app:
+		_fit_into_app()
+	session.open_mission(start_mission if not start_mission.is_empty() else session.get_last_mission_id())
 	if music_enabled:
 		music.start_building.call_deferred()
 
@@ -191,6 +205,35 @@ func _build_ui() -> void:
 	main.add_child(side)
 	_build_side(side)
 	_build_result_overlay()
+
+
+## Inside the app the mission numbers give way to a Map button.
+func _fit_into_app() -> void:
+	var bar: Control = null
+	for i: int in session.get_mission_ids().size():
+		var holder: Control = get_mission_button(i).get_parent()
+		holder.visible = false
+		bar = holder.get_parent()
+	_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit("map"), 120)
+	bar.add_child(_map_button)
+	bar.move_child(_map_button, 0)
+	_result_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit("map"), 130)
+	_next_button.get_parent().add_child(_result_map_button)
+	_next_button.custom_minimum_size.x = 210
+	_again_button.custom_minimum_size.x = 180
+	_settings.show_start_over(false)
+
+
+## Closes whatever lies over the bench. True when there was something to close.
+func close_overlay() -> bool:
+	if _settings.visible:
+		_settings.close()
+		return true
+	return false
+
+
+func get_map_button() -> Button:
+	return _map_button
 
 
 func _build_drag() -> void:
@@ -674,6 +717,7 @@ func _on_run_pressed() -> void:
 
 
 func _on_run_started() -> void:
+	_stars_before = Progress.total_stars(session)
 	_drag.cancel()
 	_clear_feedback()
 	_hide_result()
@@ -751,6 +795,15 @@ func _show_result(report: RunReport) -> void:
 		invite.text = report.lines.try_this
 		invite.add_theme_color_override("font_color", GameTheme.WARN)
 		_result_lines.add_child(invite)
+	if in_app:
+		var learned := _wrapped_label(21)
+		learned.text = _t("mission.%s.reflection" % session.get_mission().id)
+		_result_lines.add_child(learned)
+		if Progress.new_paint_between(_stars_before, Progress.total_stars(session)):
+			var prize := _wrapped_label(24)
+			prize.text = _t("ui.new_paint")
+			prize.add_theme_color_override("font_color", GameTheme.WARN)
+			_result_lines.add_child(prize)
 	_next_button.visible = session.has_next_mission()
 	_overlay_layer.visible = true
 	_star_clock = 0.0
@@ -776,6 +829,9 @@ func _on_again_pressed() -> void:
 
 func _on_next_pressed() -> void:
 	sfx.play("tap")
+	if in_app:
+		leave_requested.emit("next")
+		return
 	session.open_next_mission()
 
 
@@ -1330,3 +1386,10 @@ func get_program_scroll() -> ScrollContainer:
 
 func get_confetti() -> ScreenConfetti:
 	return _confetti
+
+
+func _exit_tree() -> void:
+	if sfx != null:
+		sfx.stop_motor()
+	if _drag != null:
+		_drag.cancel()

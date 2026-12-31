@@ -6,17 +6,10 @@ extends Control
 signal toggled(key: String)
 signal reset_confirmed()
 
-## Fixed questions in a fixed order (the game never uses randomness).
-const QUESTIONS: Array = [[7, 8], [6, 9], [12, 4], [8, 6], [13, 3]]
-
 var _text: Translations = null
 var _main: VBoxContainer = null
-var _gate: VBoxContainer = null
+var _gate: ParentGate = null
 var _confirm: VBoxContainer = null
-var _question: Label = null
-var _answer: Label = null
-var _typed: String = ""
-var _asked: int = -1
 var buttons: Dictionary = {}  # name -> Button
 
 
@@ -45,23 +38,11 @@ func _init(text: Translations) -> void:
 	_button(_main, "start_over", _text.text("ui.start_over"), _open_gate)
 	_button(_main, "close", _text.text("ui.close"), close)
 
-	_gate = _page(pages)
-	_gate.add_child(_label(_text.text("ui.grownups"), 28))
-	_question = _label("", 26)
-	_gate.add_child(_question)
-	_answer = _label("", 34)
-	_gate.add_child(_answer)
-	var pad := GridContainer.new()
-	pad.columns = 3
-	pad.add_theme_constant_override("h_separation", 8)
-	pad.add_theme_constant_override("v_separation", 8)
-	_gate.add_child(pad)
-	for digit: int in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
-		_button(pad, "digit%d" % digit, str(digit), _type.bind(str(digit)))
-	_button(pad, "erase_digit", "<", _erase)
-	_button(pad, "digit0", "0", _type.bind("0"))
-	_button(pad, "ok", "OK", _check)
-	_button(_gate, "back", _text.text("ui.close"), close)
+	_gate = ParentGate.new(_text)
+	pages.add_child(_gate)
+	_gate.passed.connect(func() -> void: _show_page(_confirm))
+	_gate.closed.connect(close)
+	buttons.merge(_gate.buttons)
 
 	_confirm = _page(pages)
 	_confirm.add_child(_label(_text.text("ui.erase_question"), 26))
@@ -121,26 +102,10 @@ func close() -> void:
 
 
 func _open_gate() -> void:
-	_asked = (_asked + 1) % QUESTIONS.size()
-	_question.text = _text.format("ui.gate_question", {"a": QUESTIONS[_asked][0], "b": QUESTIONS[_asked][1]})
-	_typed = ""
-	_answer.text = "?"
+	_gate.start()
 	_show_page(_gate)
 
 
-func _type(digit: String) -> void:
-	if _typed.length() < 3:
-		_typed += digit
-		_answer.text = _typed
-
-
-func _erase() -> void:
-	_typed = _typed.left(-1)
-	_answer.text = _typed if not _typed.is_empty() else "?"
-
-
-func _check() -> void:
-	if _typed == str(QUESTIONS[_asked][0] * QUESTIONS[_asked][1]):
-		_show_page(_confirm)
-	else:
-		close()  # no hints and no scolding: it is simply not for now
+## In the full app, "start over" lives in the grown-ups area instead.
+func show_start_over(value: bool) -> void:
+	buttons["start_over"].visible = value

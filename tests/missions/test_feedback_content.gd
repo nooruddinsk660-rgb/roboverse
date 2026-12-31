@@ -231,7 +231,7 @@ func test_the_interface_has_labels_to_check() -> void:
 
 func test_interface_labels_are_short_and_plain() -> void:
 	for key: String in _ui_keys():
-		var filled: String = _text.format(key, {"used": 12, "limit": 64, "pass": 5, "total": 9, "a": 12, "b": 8})
+		var filled: String = _text.format(key, {"used": 12, "limit": 64, "pass": 5, "total": 9, "a": 12, "b": 8, "min": 9})
 		assert_lte(filled.length(), 40, "%s is short enough for a button: %s" % [key, filled])
 		assert_false(filled.contains("{"), key)
 		assert_false(filled.contains("_"), key)

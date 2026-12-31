@@ -209,8 +209,8 @@ func _draw_pip(origin: Vector2, tile: float) -> void:
 			var x: float = wheel.position.x + fposmod(offset + k * 0.08, 0.32)
 			draw_line(Vector2(x, wheel.position.y + 0.01), Vector2(x, wheel.end.y - 0.01), Look.ACCENT_ORANGE, 0.018)
 	# Hull, plate, stripes, nose, eye.
-	draw_rect(Rect2(Vector2(-0.32, -0.2), Vector2(0.62, 0.4)), Look.BODY_BLUE)
-	draw_rect(Rect2(Vector2(-0.32, -0.2), Vector2(0.62, 0.4)), Look.BODY_BLUE.lightened(0.45), false, 0.025)
+	draw_rect(Rect2(Vector2(-0.32, -0.2), Vector2(0.62, 0.4)), PipModel.paint)
+	draw_rect(Rect2(Vector2(-0.32, -0.2), Vector2(0.62, 0.4)), PipModel.paint.lightened(0.45), false, 0.025)
 	draw_rect(Rect2(Vector2(-0.2, -0.15), Vector2(0.3, 0.3)), Look.PLATE_CREAM)
 	draw_rect(Rect2(Vector2(-0.2, -0.205), Vector2(0.38, 0.03)), Look.ACCENT_ORANGE)
 	draw_rect(Rect2(Vector2(-0.2, 0.175), Vector2(0.38, 0.03)), Look.ACCENT_ORANGE)

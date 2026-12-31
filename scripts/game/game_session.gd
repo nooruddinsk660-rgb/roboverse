@@ -89,6 +89,19 @@ func set_setting(key: String, value: bool) -> void:
 	_persist()
 
 
+func get_paint() -> int:
+	return _save.paint
+
+
+## Only a paint whose stars have been earned can be chosen.
+func set_paint(index: int) -> bool:
+	if not Progress.paint_unlocked(self, index):
+		return false
+	_save.paint = index
+	_persist()
+	return true
+
+
 ## Erases stars and programs and goes back to the first mission.
 func reset_progress() -> void:
 	_save.clear_progress()

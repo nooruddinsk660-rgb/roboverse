@@ -22,6 +22,10 @@ var _antenna: Node3D = null
 var _eye: MeshInstance3D = null
 
 
+## The body colour chosen in the Garage; read when Pip is built.
+static var paint: Color = Look.BODY_BLUE
+
+
 func _init() -> void:
 	name = "Pip"
 	_body = Node3D.new()
@@ -90,7 +94,7 @@ func _build_body() -> void:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Main hull.
 	MeshKit.bevel_box(tool, Vector3(-0.32, 0.13, -0.2), Vector3(0.3, 0.4, 0.2), 0.06,
-			Look.BODY_BLUE.darkened(0.35), Look.BODY_BLUE, Look.BODY_BLUE.lightened(0.45))
+			paint.darkened(0.35), paint, paint.lightened(0.45))
 	# Cream top plate.
 	MeshKit.bevel_box(tool, Vector3(-0.2, 0.4, -0.15), Vector3(0.1, 0.47, 0.15), 0.035,
 			Look.PLATE_CREAM.darkened(0.2), Look.PLATE_CREAM, Look.PLATE_CREAM.lightened(0.3))

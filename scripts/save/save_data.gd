@@ -11,11 +11,12 @@ var stars: Dictionary = {}      # mission id -> earned star mask (1..7)
 var programs: Dictionary = {}   # mission id -> program dictionary, validated when opened
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var last_mission: String = ""
+var paint: int = 0              # which of Pip's paints is chosen
 
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "stars": stars.duplicate(), "programs": programs.duplicate(true),
-			"settings": settings.duplicate(), "last_mission": last_mission}
+			"settings": settings.duplicate(), "last_mission": last_mission, "paint": paint}
 
 
 ## The version a parsed file claims, or 0 when it is not a save at all.
@@ -50,6 +51,9 @@ static func from_dict(raw: Variant) -> SaveData:
 				data.settings[key] = raw_settings[key]
 	if typeof(source.get("last_mission")) == TYPE_STRING:
 		data.last_mission = source["last_mission"]
+	var raw_paint: Variant = ProgramSchema.integral(source.get("paint"))
+	if raw_paint != null and int(raw_paint) >= 0 and int(raw_paint) < Progress.PAINTS.size():
+		data.paint = int(raw_paint)
 	return data
 
 
@@ -58,3 +62,4 @@ func clear_progress() -> void:
 	stars.clear()
 	programs.clear()
 	last_mission = ""
+	paint = 0

@@ -261,3 +261,11 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D86. No migration code yet: version 1 is the first.** Version 2 must add a step from 1 and a test with a real version 1 file.
 
 **D87. "Start over" sits behind a multiplication question in a fixed rotation and a second confirm.** It is friction, not security. It keeps settings.
+
+**D88. An app shell owns the session, save and sound; the mission screen is one page inside it.** Pages are rebuilt on each visit, so they never show stale progress.
+
+**D89. The world map is drawn flat, not in 3D, until the 3D picture is verified on the phone.** A blank map would be a dead end.
+
+**D90. Mission N+1 opens when N is finished. Paints open at 3, 6, 9, 12 and 15 stars.** Fixed, never random, never lost except by a grown-up's "Start over".
+
+**D91. The grown-ups area holds sound, privacy, support, licences and start over.** Support names no address because none has been decided.

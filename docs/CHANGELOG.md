@@ -1,5 +1,10 @@
 # Changelog
 
+## R4: screens around the missions (awaiting phone check)
+
+- Welcome, Home, Map with locks, mission briefs, Garage paints, Journal, Grown-ups area.
+- Android Back button works on every screen.
+
 ## R3: saving (awaiting phone check)
 
 - Stars, a program per mission, last mission and settings survive closing or killing the game.
