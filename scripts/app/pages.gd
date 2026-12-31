@@ -88,17 +88,48 @@ class Home extends Page:
 
 
 class Map extends Page:
+	const PER_YARD: int = 5
 	var view: MapView = null
+	var yard: int = 0
+	var _title: Label = null
+	var _box: VBoxContainer = null
 
 	func build() -> void:
-		var box: VBoxContainer = _column()
-		_header(box, _t("ui.yard"))
-		view = MapView.new(session, _calm())
+		yard = maxi(Progress.next_to_play(session), 0) / PER_YARD
+		_box = _column()
+		var bar := HBoxContainer.new()
+		bar.add_theme_constant_override("separation", 10)
+		_box.add_child(bar)
+		_button(bar, "back", _t("ui.back"), func() -> void: go.emit("back", 0), GameTheme.BUTTON, 62)
+		_title = _words(bar, "", 34, GameTheme.WARN)
+		_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_button(bar, "previous_yard", "<", func() -> void: _turn(-1), GameTheme.BUTTON, 62)
+		_button(bar, "next_yard", ">", func() -> void: _turn(1), GameTheme.BUTTON, 62)
+		for id: String in ["previous_yard", "next_yard"]:
+			buttons[id].custom_minimum_size.x = 84
+		_words(_box, _t("ui.map_help"), 24, GameTheme.INK_DIM)
+		_show_yard()
+
+	func _yards() -> int:
+		return ceili(session.get_mission_ids().size() / float(PER_YARD))
+
+	func _turn(step: int) -> void:
+		yard = clampi(yard + step, 0, _yards() - 1)
+		_show_yard()
+
+	func _show_yard() -> void:
+		if view != null:
+			_box.remove_child(view)
+			view.queue_free()
+		view = MapView.new(session, _calm(), yard * PER_YARD)
 		view.pad_pressed.connect(func(index: int) -> void:
 			sfx.play("tap")
 			go.emit("brief", index))
-		box.add_child(view)
-		_words(box, _t("ui.map_help"), 24, GameTheme.INK_DIM)
+		_box.add_child(view)
+		_box.move_child(view, 1)
+		_title.text = _t("ui.yard_%d" % (yard + 1))
+		buttons["previous_yard"].disabled = yard == 0
+		buttons["next_yard"].disabled = yard == _yards() - 1
 
 
 class Brief extends Page:
@@ -185,7 +216,7 @@ class Garage extends Page:
 
 
 class Journal extends Page:
-	var cards: Array[String] = []  # what each card shows, in mission order
+	var cards: Array[String] = []  # what each card shows, one card per idea
 
 	func build() -> void:
 		var box: VBoxContainer = _column()
@@ -194,15 +225,25 @@ class Journal extends Page:
 		row.add_theme_constant_override("separation", 10)
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		box.add_child(row)
-		for i: int in session.get_mission_ids().size():
-			var id: String = session.get_mission_ids()[i]
-			var known: bool = Progress.completed(session, i)
+		var ids: Array = session.get_mission_ids()
+		var ideas: Dictionary = {}  # concept -> {"first": mission index, "done": bool}
+		for i: int in ids.size():
+			var concept: String = session.get_campaign().get_mission_meta(ids[i]).concept
+			if not ideas.has(concept):
+				ideas[concept] = {"first": i, "done": false}
+			if Progress.completed(session, i):
+				ideas[concept]["done"] = true
+		var number: int = 0
+		for concept: String in ideas:
+			number += 1
+			var first: int = ideas[concept]["first"]
+			var known: bool = ideas[concept]["done"]
 			var card: VBoxContainer = _panel(row)
 			card.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			card.alignment = BoxContainer.ALIGNMENT_CENTER
-			_words(card, str(i + 1), 40, GameTheme.WARN)
-			_words(card, _t("mission.%s.concept" % id) if known else "?", 28)
-			var body: String = _t("mission.%s.reflection" % id) if known else _t("ui.card_locked", {"min": i + 1})
+			_words(card, str(number), 40, GameTheme.WARN)
+			_words(card, _t("mission.%s.concept" % ids[first]) if known else "?", 28)
+			var body: String = _t("mission.%s.reflection" % ids[first]) if known else _t("ui.card_locked", {"min": first + 1})
 			_words(card, body, 22, GameTheme.INK_DIM).custom_minimum_size.x = 180
 			cards.append(body)
 
@@ -308,12 +349,17 @@ class Finale extends Page:
 		portrait.reduced_motion = _calm()
 		portrait.react("proud")
 		box.add_child(portrait)
-		_words(box, _t("pip.done_5"), 32)
+		_words(box, _t("pip.done_%d" % session.get_mission_ids().size()), 32)
 		var learned := HBoxContainer.new()
 		learned.alignment = BoxContainer.ALIGNMENT_CENTER
 		learned.add_theme_constant_override("separation", 10)
 		box.add_child(learned)
+		var seen: PackedStringArray = []
 		for id: String in session.get_mission_ids():
+			var concept: String = session.get_campaign().get_mission_meta(id).concept
+			if seen.has(concept):
+				continue
+			seen.append(concept)
 			var badge: VBoxContainer = _panel(learned)
 			badge.get_parent().custom_minimum_size = Vector2(220, 0)
 			badge.add_child(StarIcon.new(34.0, true))

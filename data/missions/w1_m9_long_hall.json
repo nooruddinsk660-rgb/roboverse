@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "w1_m9_long_hall",
+  "world": 1,
+  "layout": [
+    "S..*..G"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right",
+    "repeat"
+  ],
+  "repeat": {
+    "min": 2,
+    "max": 9,
+    "allow_nesting": false
+  },
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 4,
+  "par_blocks": 2,
+  "reference": [
+    {
+      "id": "ref_1",
+      "t": "repeat",
+      "n": 6,
+      "body": [
+        {
+          "id": "ref_2",
+          "t": "forward"
+        }
+      ]
+    }
+  ]
+}

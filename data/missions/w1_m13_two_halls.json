@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "w1_m13_two_halls",
+  "world": 1,
+  "layout": [
+    "S....*",
+    "#####.",
+    "#####.",
+    "#####.",
+    "#####G"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right",
+    "repeat"
+  ],
+  "repeat": {
+    "min": 2,
+    "max": 9,
+    "allow_nesting": false
+  },
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 8,
+  "par_blocks": 5,
+  "reference": [
+    {
+      "id": "ref_1",
+      "t": "repeat",
+      "n": 5,
+      "body": [
+        {
+          "id": "ref_2",
+          "t": "forward"
+        }
+      ]
+    },
+    {
+      "id": "ref_3",
+      "t": "turn_right"
+    },
+    {
+      "id": "ref_4",
+      "t": "repeat",
+      "n": 4,
+      "body": [
+        {
+          "id": "ref_5",
+          "t": "forward"
+        }
+      ]
+    }
+  ]
+}

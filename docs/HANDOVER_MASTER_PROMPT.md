@@ -217,3 +217,5 @@ R3 (saving) is also built, see `docs/phases/R3_SAVE`; neither R2 nor R3 is verif
 R4 (app screens) is built, see `docs/phases/R4_WORLD`. R2, R3 and R4 all still need the phone check before R5.
 
 R5 (Pip) is built, see `docs/phases/R5_PIP`. R2 to R5 all still need the phone check before R6.
+
+R7 (15 missions) is built ahead of R6. Still not built: R6 Time Lab, the R7 sandbox, R8. Nothing after R1 is verified on the phone.

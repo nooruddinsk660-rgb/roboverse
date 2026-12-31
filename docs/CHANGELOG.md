@@ -1,5 +1,9 @@
 # Changelog
 
+## R7: fifteen missions (awaiting phone check)
+
+- Ten new missions with their own stories and Pip lines, in two new yards on the map.
+
 ## R5: Pip comes alive (awaiting phone check)
 
 - Pip has a face, moods, chirps and lines; tap Pip to hear it answer.

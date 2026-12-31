@@ -43,7 +43,7 @@ func _run(screen: GameScreen, types: Array) -> void:
 func test_every_line_exists_is_short_and_takes_turns() -> void:
 	var brain := PipBrain.new()
 	for event: String in PipBrain.MOODS:
-		for mission: int in [1, 2, 3, 4, 5]:
+		for mission: int in range(1, 16):
 			for turn: int in 5:
 				var key: String = brain.say(event, mission)["key"]
 				assert_true(_text.has(key), key)
@@ -102,7 +102,7 @@ func test_winning_is_proud_and_pip_speaks_on_the_result() -> void:
 
 
 func test_the_last_mission_ends_in_the_finale() -> void:
-	var screen: GameScreen = await _bench(4)
+	var screen: GameScreen = await _bench(14)
 	var mission: MissionDefinition = _app.session.get_mission()
 	_app.session.get_editor().load_program(mission.reference)
 	_app.session.run()

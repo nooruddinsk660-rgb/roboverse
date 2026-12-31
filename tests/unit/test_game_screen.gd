@@ -214,7 +214,7 @@ func test_next_mission_opens_the_following_one() -> void:
 
 
 func test_the_last_mission_has_no_next_button() -> void:
-	await _open(4)
+	await _open(14)
 	var mission: MissionDefinition = _screen.session.get_mission()
 	_screen.session.get_editor().load_program(mission.reference)
 	await _finish()

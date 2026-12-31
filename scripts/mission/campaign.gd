@@ -7,7 +7,7 @@ extends RefCounted
 ## Loading is all-or-nothing and strict. A campaign is only returned when every
 ## mission file parses, passes MissionValidator (including running its reference
 ## solution through the real simulation), and the campaign as a whole is
-## consistent: unique mission ids, one concept per mission, distinct maps, and
+## consistent: unique mission ids, known concepts, distinct maps, and
 ## coming-soon worlds that hold no missions.
 ##
 ## Progress (stars, unlocks) is NOT stored here; the progression system owns it.
@@ -102,12 +102,11 @@ static func from_data(raw: Variant, mission_dicts: Dictionary) -> LoadResult:
 
 	var campaign := Campaign.new()
 	var seen_layouts: Dictionary = {}
-	var seen_concepts: Dictionary = {}
 	var seen_world_numbers: Dictionary = {}
 	var seen_world_ids: Dictionary = {}
 
 	for world_raw: Variant in data["worlds"] as Array:
-		campaign._add_world(world_raw, mission_dicts, seen_layouts, seen_concepts, seen_world_numbers, seen_world_ids, errors)
+		campaign._add_world(world_raw, mission_dicts, seen_layouts, seen_world_numbers, seen_world_ids, errors)
 
 	if errors.is_empty():
 		result.campaign = campaign
@@ -116,7 +115,7 @@ static func from_data(raw: Variant, mission_dicts: Dictionary) -> LoadResult:
 
 
 func _add_world(world_raw: Variant, mission_dicts: Dictionary, seen_layouts: Dictionary,
-		seen_concepts: Dictionary, seen_world_numbers: Dictionary, seen_world_ids: Dictionary,
+		seen_world_numbers: Dictionary, seen_world_ids: Dictionary,
 		errors: PackedStringArray) -> void:
 	if typeof(world_raw) != TYPE_DICTIONARY:
 		errors.append("campaign: every world must be an object.")
@@ -162,12 +161,12 @@ func _add_world(world_raw: Variant, mission_dicts: Dictionary, seen_layouts: Dic
 		errors.append("campaign: playable world '%s' needs at least one mission." % world.id)
 
 	for entry: Variant in entries as Array:
-		_add_mission(world, entry, mission_dicts, seen_layouts, seen_concepts, errors)
+		_add_mission(world, entry, mission_dicts, seen_layouts, errors)
 	_worlds.append(world)
 
 
 func _add_mission(world: World, entry: Variant, mission_dicts: Dictionary, seen_layouts: Dictionary,
-		seen_concepts: Dictionary, errors: PackedStringArray) -> void:
+		errors: PackedStringArray) -> void:
 	if typeof(entry) != TYPE_DICTIONARY:
 		errors.append("campaign: every mission entry in world '%s' must be an object." % world.id)
 		return
@@ -189,11 +188,8 @@ func _add_mission(world: World, entry: Variant, mission_dicts: Dictionary, seen_
 	var concept: Variant = data.get("concept")
 	if typeof(concept) != TYPE_STRING or not CONCEPTS.has(concept):
 		errors.append("campaign: mission '%s' needs a 'concept' from %s." % [mission_id, str(CONCEPTS)])
-	elif seen_concepts.has(concept):
-		errors.append("campaign: concept '%s' is taught by both '%s' and '%s'." % [concept, seen_concepts[concept], mission_id])
-	else:
+	else:  # several missions may practise the same concept
 		meta.concept = concept
-		seen_concepts[concept] = mission_id
 	for flag: String in ["guided_tutorial", "package_attached"]:
 		if data.has(flag) and typeof(data[flag]) != TYPE_BOOL:
 			errors.append("campaign: '%s' of mission '%s' must be true or false." % [flag, mission_id])

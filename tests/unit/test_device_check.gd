@@ -12,13 +12,13 @@ func test_the_report_says_everything_passed() -> void:
 
 func test_the_report_lists_every_mission_with_three_stars() -> void:
 	var lines: Array[String] = CheckScene.build_report()
-	assert_true(lines.has("Campaign: 5 missions loaded"))
+	assert_true(lines.has("Campaign: 15 missions loaded"))
 	var missions: int = 0
 	for line: String in lines:
 		if line.begins_with("Mission "):
 			missions += 1
 			assert_string_contains(line, "3 of 3 stars")
-	assert_eq(missions, 5)
+	assert_eq(missions, 15)
 
 
 func test_the_report_shows_the_sample_feedback_and_both_hints() -> void:

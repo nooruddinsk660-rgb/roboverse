@@ -163,7 +163,7 @@ func test_random_and_near_solution_programs_score_exactly_as_the_independent_cal
 				return
 			seen_masks[mask] = true
 			checked += 1
-	assert_eq(checked, 6 * 240)
+	assert_eq(checked, 16 * 240)
 	# Guard against a vacuous check: failures, full marks, and every partial combination must all occur.
 	for expected_mask: int in [0, 1, 3, 5, 7]:
 		assert_true(seen_masks.has(expected_mask), "star mask %d occurred (saw %s)" % [expected_mask, str(seen_masks.keys())])

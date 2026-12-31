@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "w1_m12_zigzag_dock",
+  "world": 1,
+  "layout": [
+    "###G",
+    "##..",
+    "#*.#",
+    "S.##"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right",
+    "repeat"
+  ],
+  "repeat": {
+    "min": 2,
+    "max": 9,
+    "allow_nesting": false
+  },
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 8,
+  "par_blocks": 5,
+  "reference": [
+    {
+      "id": "ref_1",
+      "t": "repeat",
+      "n": 3,
+      "body": [
+        {
+          "id": "ref_2",
+          "t": "forward"
+        },
+        {
+          "id": "ref_3",
+          "t": "turn_left"
+        },
+        {
+          "id": "ref_4",
+          "t": "forward"
+        },
+        {
+          "id": "ref_5",
+          "t": "turn_right"
+        }
+      ]
+    }
+  ]
+}

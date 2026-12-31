@@ -528,6 +528,9 @@ func _on_mission_button(mission_id: String) -> void:
 
 
 func _on_mission_opened(_mission_id: String) -> void:
+	var group: int = (session.get_mission_number() - 1) / 5  # the bar shows five numbers at a time
+	for index: int in session.get_mission_ids().size():
+		get_mission_button(index).get_parent().visible = not in_app and index / 5 == group
 	_said_first = session.get_editor().get_block_count() > 0
 	brain.stirred()
 	_drag.cancel()

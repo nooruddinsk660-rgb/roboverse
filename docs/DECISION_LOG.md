@@ -277,3 +277,9 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D94. A first win gets the story line; a replay does not.** Mission 5 leads to a finale page.
 
 **D95. With large text and a message showing, the palette shrinks to one row of icons.**
+
+**D96. Fifteen missions, one world, shown as three yards of five.** The PRD's first five are unchanged.
+
+**D97. Several missions may practise one concept.** The journal holds one card per idea.
+
+**D98. New maps are generated from a drawn path and proved first** (`tools/make_missions.py`): shortest program, loop really needed, bolt never a detour. The engine then replays each reference.

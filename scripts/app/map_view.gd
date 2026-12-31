@@ -59,11 +59,12 @@ class Pad extends Button:
 			draw_string(font, centre + Vector2(-wide * 0.5, 16), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, GameTheme.BLOCK_INK)
 
 
-func _init(session: GameSession, reduced_motion: bool) -> void:
+## Shows the five missions that start at `first`.
+func _init(session: GameSession, reduced_motion: bool, first: int = 0) -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(900, 320)
 	var next: int = Progress.next_to_play(session)
-	for i: int in session.get_mission_ids().size():
+	for i: int in range(first, mini(first + 5, session.get_mission_ids().size())):
 		var pad := Pad.new()
 		pad.number = i + 1
 		pad.locked = not Progress.unlocked(session, i)

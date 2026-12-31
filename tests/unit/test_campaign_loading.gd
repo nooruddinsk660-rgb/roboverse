@@ -213,7 +213,7 @@ func test_concepts_are_validated_and_unique() -> void:
 	_assert_error(_load(data), "needs a 'concept'", "missing concept")
 	data = _campaign_data()
 	data["worlds"][0]["missions"][1]["concept"] = "motors"
-	_assert_error(_load(data), "concept 'motors' is taught by both", "the same concept twice")
+	assert_true(_load(data).is_ok(), "several missions may practise one concept")
 
 
 func test_flags_must_be_booleans() -> void:
