@@ -287,3 +287,7 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D99. Time Lab replays the kernel's action records on a flat top view.** It cannot disagree with the game and does not depend on the 3D picture.
 
 **D100. A guess is never scored.** Pip says whether it matched. A changed program clears the guess and the recording.
+
+**D101. A child's yard is built into an ordinary mission and must pass the same proof** (bolt and flag reachable, reference wins in the engine) before it can be played.
+
+**D102. The Free Yard earns no stars and does not move the campaign place.** It is open from the start.

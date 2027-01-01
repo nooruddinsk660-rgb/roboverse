@@ -1,5 +1,9 @@
 # Changelog
 
+## Free Yard (awaiting phone check)
+
+- Draw your own yard, then code Pip through it. It is saved between launches.
+
 ## R6: Time Lab (awaiting phone check)
 
 - Replay a run step by step with Pip's trail, wheel gauges and the block that ran.

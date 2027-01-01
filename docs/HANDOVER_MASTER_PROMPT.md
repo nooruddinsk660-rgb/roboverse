@@ -221,3 +221,5 @@ R5 (Pip) is built, see `docs/phases/R5_PIP`. R2 to R5 all still need the phone c
 R7 (15 missions) is built ahead of R6. Still not built: R6 Time Lab, the R7 sandbox, R8. Nothing after R1 is verified on the phone.
 
 R6 (Time Lab) is built, see `docs/phases/R6_TIMELAB`. Left: the R7 sandbox and R8. Nothing after R1 is verified on the phone.
+
+The Free Yard is built (R7 complete). Left: R8. Nothing after R1 is verified on the phone.

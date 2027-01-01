@@ -36,6 +36,7 @@ var save_path: String = ""
 signal leave_requested(where: String)
 var in_app: bool = false
 var start_mission: String = ""
+var yard_mission: MissionDefinition = null  # set instead, for the Free Yard
 var _map_button: Button = null
 var _result_map_button: Button = null
 var _stars_before: int = 0
@@ -168,7 +169,12 @@ func _ready() -> void:
 	_apply_settings()
 	if in_app:
 		_fit_into_app()
-	session.open_mission(start_mission if not start_mission.is_empty() else session.get_last_mission_id())
+	if yard_mission != null:
+		session.open_free_yard(yard_mission)
+		_map_button.text = _t("ui.edit_yard")
+		_result_map_button.text = _t("ui.edit_yard")
+	else:
+		session.open_mission(start_mission if not start_mission.is_empty() else session.get_last_mission_id())
 	if music_enabled:
 		music.start_building.call_deferred()
 
@@ -225,14 +231,18 @@ func _fit_into_app() -> void:
 		var holder: Control = get_mission_button(i).get_parent()
 		holder.visible = false
 		bar = holder.get_parent()
-	_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit("map"), 120)
+	_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit(_way_back()), 120)
 	bar.add_child(_map_button)
 	bar.move_child(_map_button, 0)
-	_result_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit("map"), 130)
+	_result_map_button = _control_button(_t("ui.map"), func() -> void: leave_requested.emit(_way_back()), 130)
 	_next_button.get_parent().add_child(_result_map_button)
 	_next_button.custom_minimum_size.x = 210
 	_again_button.custom_minimum_size.x = 180
 	_settings.show_start_over(false)
+
+
+func _way_back() -> String:
+	return "yard" if yard_mission != null else "map"
 
 
 ## Closes whatever lies over the bench. True when there was something to close.
@@ -564,7 +574,8 @@ func _on_mission_opened(_mission_id: String) -> void:
 	var editor: ProgramEditor = session.get_editor()
 	editor.selection_changed.connect(_on_selection_changed)
 	editor.history_changed.connect(_on_history_changed)
-	_title_label.text = "%d. %s" % [session.get_mission_number(), session.mission_text("name")]
+	_title_label.text = session.mission_text("name") if session.get_mission_number() == 0 \
+			else "%d. %s" % [session.get_mission_number(), session.mission_text("name")]
 	_task_label.text = session.mission_text("task")
 	_clear_feedback()
 	_clear_glow()
@@ -930,7 +941,7 @@ func _show_result(report: RunReport) -> void:
 		if _was_new:
 			_result_what.text = _t("pip.done_%d" % session.get_mission_number())
 		var last: bool = not session.has_next_mission()
-		_next_button.visible = true
+		_next_button.visible = yard_mission == null  # a free yard has no next mission
 		_next_button.text = _t("ui.celebrate" if last else "ui.next")
 	_pip.visible = false  # the result panel needs the room, and speaks for Pip
 	_overlay_layer.visible = true

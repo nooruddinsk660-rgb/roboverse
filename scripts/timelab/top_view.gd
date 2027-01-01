@@ -12,6 +12,9 @@ var grid: WorldGrid = null
 var time: float = 0.0
 var guess: Vector2i = NONE
 var picking: bool = false
+## The yard builder picks crates too, and shows which way Pip starts.
+var any_square: bool = false
+var start_angle: float = 0.0
 var paint: Color = Color("3d7fe0")
 
 
@@ -41,7 +44,9 @@ func corner(square: Vector2) -> Vector2:
 func square_at(point: Vector2) -> Vector2i:
 	var local: Vector2 = (point - corner(Vector2.ZERO)) / cell_size()
 	var square := Vector2i(floori(local.x), floori(local.y))
-	return square if grid.is_in_bounds(square.x, square.y) and not grid.is_wall(square.x, square.y) else NONE
+	if not grid.is_in_bounds(square.x, square.y) or (grid.is_wall(square.x, square.y) and not any_square):
+		return NONE
+	return square
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -84,7 +89,7 @@ func _draw() -> void:
 		draw_string(get_theme_default_font(), at + Vector2(-cell * 0.1, cell * 0.14), "?",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, int(cell * 0.45), Color("fff35c"))
 	var pos := Vector2(grid.get_start())
-	var angle: float = 0.0
+	var angle: float = start_angle
 	if replay != null:
 		var pose: Dictionary = replay.pose_at(time)
 		pos = pose["pos"]
@@ -103,8 +108,6 @@ func _draw() -> void:
 			for i: int in 14:
 				star.append(hit + Vector2.from_angle(i * TAU / 14.0) * cell * (0.24 if i % 2 == 0 else 0.11))
 			draw_colored_polygon(star, GameTheme.BAD)
-	elif grid != null:
-		angle = 0.0
 	# Pip from above: a body with wheels and an arrow nose
 	var centre: Vector2 = corner(pos) + half
 	draw_set_transform(centre, angle)

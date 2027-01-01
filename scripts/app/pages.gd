@@ -76,7 +76,10 @@ class Home extends Page:
 				go.emit("map", 0)
 			else:
 				go.emit("brief", next), GameTheme.GOOD, 110).add_theme_font_size_override("font_size", 44)
-		_button(menu, "map", _t("ui.map"), func() -> void: go.emit("map", 0))
+		var places := HBoxContainer.new()
+		menu.add_child(places)
+		_button(places, "map", _t("ui.map"), func() -> void: go.emit("map", 0)).size_flags_horizontal = SIZE_EXPAND_FILL
+		_button(places, "yard", _t("ui.free_yard"), func() -> void: go.emit("yard", 0)).size_flags_horizontal = SIZE_EXPAND_FILL
 		var pair := HBoxContainer.new()
 		menu.add_child(pair)
 		for id: String in ["garage", "journal"]:

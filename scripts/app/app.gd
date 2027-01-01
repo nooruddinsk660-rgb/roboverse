@@ -82,14 +82,21 @@ func go(where: String, arg: int = 0) -> void:
 
 
 func _make(where: String, arg: int) -> Control:
-	if where == "bench":
+	if where == "bench" or where == "yard_play":
 		var bench: GameScreen = load("res://scenes/game/game_screen.tscn").instantiate()
 		bench.in_app = true
 		bench.session = session
 		bench.sfx = sfx
 		bench.music = music
 		bench.save_path = GameScreen.NO_SAVE  # the session is already attached
-		bench.start_mission = session.get_mission_ids()[arg]
+		if where == "yard_play":
+			bench.yard_mission = FreeYard.from_dict(session.get_yard()).build()
+			if bench.yard_mission == null:  # the saved yard cannot be won
+				bench.free()
+				page_name = "yard"
+				return _make("yard", 0)
+		else:
+			bench.start_mission = session.get_mission_ids()[arg]
 		bench.leave_requested.connect(func(to: String) -> void: go.call_deferred(to))
 		add_child(bench)
 		return bench
@@ -104,6 +111,7 @@ func _make(where: String, arg: int) -> Control:
 		"garage": made = Pages.Garage.new()
 		"journal": made = Pages.Journal.new()
 		"finale": made = Pages.Finale.new()
+		"yard": made = YardPage.new()
 		"parent": made = Pages.Parent.new()
 	made.go.connect(func(to: String, value: int) -> void: go.call_deferred(to, value))
 	add_child(made)
@@ -118,7 +126,7 @@ func back() -> bool:
 		return true
 	if page is GameScreen:
 		if not (page as GameScreen).close_overlay():
-			go("map")
+			go("yard" if page_name == "yard_play" else "map")
 		return true
 	if (page as Page).step_back():
 		return true

@@ -502,7 +502,7 @@ func test_there_is_no_text_for_things_that_do_not_exist() -> void:
 		var parts: PackedStringArray = (key as String).split(".")
 		if parts[0] == "mission":
 			assert_eq(parts.size(), 3, key)
-			assert_true(ORDER.has(parts[1]) or LATER.has(parts[1]), "%s belongs to no mission" % key)
+			assert_true(ORDER.has(parts[1]) or LATER.has(parts[1]) or parts[1] == FreeYard.ID, "%s belongs to no mission" % key)
 			assert_true(known_fields.has(parts[2]), "%s is not a known field" % key)
 		elif parts[0] == "world":
 			var world_ids: Array[String] = []

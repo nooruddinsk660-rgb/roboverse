@@ -136,11 +136,30 @@ func get_mission_ids() -> Array[String]:
 func open_mission(mission_id: String) -> bool:
 	if _campaign == null or not _campaign.has_mission(mission_id):
 		return false
-	_mission = _campaign.get_mission(mission_id)
+	_save.last_mission = mission_id
+	return _open(_campaign.get_mission(mission_id))
+
+
+## The child's own map. It earns no stars and does not move the campaign place.
+func open_free_yard(definition: MissionDefinition) -> bool:
+	return definition != null and definition.id == FreeYard.ID and _open(definition)
+
+
+func get_yard() -> Dictionary:
+	return _save.yard
+
+
+func set_yard(value: Dictionary) -> void:
+	_save.yard = value
+	_persist()
+
+
+func _open(definition: MissionDefinition) -> bool:
+	_mission = definition
+	var mission_id: String = definition.id
 	_editor = ProgramEditor.new(_mission.rules)
 	if _save.programs.has(mission_id):
 		_editor.load_from_dict(_save.programs[mission_id])  # refused if it breaks the rules
-	_save.last_mission = mission_id
 	_persist()
 	_editor.program_changed.connect(_on_program_changed)
 	_tracker = HintTracker.new()
@@ -370,7 +389,7 @@ func _publish(report: RunReport, program: Program) -> void:
 	_last_report = report
 	if not report.refused:
 		_best[_mission.id] = MissionScore.merge(get_best_mask(_mission.id), report.score.earned_mask())
-		if _best[_mission.id] > 0:
+		if _best[_mission.id] > 0 and _campaign.has_mission(_mission.id):
 			_save.stars[_mission.id] = _best[_mission.id]
 			_persist()
 	_tracker.record_run(report.score, program)
