@@ -40,6 +40,9 @@ var _map_button: Button = null
 var _result_map_button: Button = null
 var _stars_before: int = 0
 var brain := PipBrain.new()
+var _lab: TimeLab = null
+var _replay: Replay = null
+var _guess: Vector2i = TopView.NONE
 var _pip: PipCorner = null
 var _was_new: bool = false
 var _said_first: bool = false
@@ -158,6 +161,10 @@ func _ready() -> void:
 	_settings.reset_confirmed.connect(_on_reset_progress)
 	add_child(_settings)
 	move_child(_settings, _confetti.get_index())  # the confetti stays in front of everything
+	_lab = TimeLab.new(session.get_text())
+	_lab.guessed.connect(_on_guessed)
+	add_child(_lab)
+	move_child(_lab, _settings.get_index())
 	_apply_settings()
 	if in_app:
 		_fit_into_app()
@@ -232,6 +239,9 @@ func _fit_into_app() -> void:
 func close_overlay() -> bool:
 	if _settings.visible:
 		_settings.close()
+		return true
+	if _lab.visible:
+		_lab.close()
 		return true
 	return false
 
@@ -328,6 +338,9 @@ func _build_view(parent: Control, header: Control) -> void:
 	_pip.tapped.connect(func() -> void: _say("tap"))
 	_grows(_pip.line, 22)
 	parent.add_child(_pip)
+	_pip.add_tools(_t("ui.guess"), _t("ui.time_lab"))
+	_pip.guess_button.pressed.connect(_on_guess_pressed)
+	_pip.lab_button.pressed.connect(_on_lab_pressed)
 
 	_diag_panel = PanelContainer.new()
 	_diag_panel.visible = false
@@ -528,6 +541,7 @@ func _on_mission_button(mission_id: String) -> void:
 
 
 func _on_mission_opened(_mission_id: String) -> void:
+	_forget_run()
 	var group: int = (session.get_mission_number() - 1) / 5  # the bar shows five numbers at a time
 	for index: int in session.get_mission_ids().size():
 		get_mission_button(index).get_parent().visible = not in_app and index / 5 == group
@@ -633,6 +647,58 @@ func _fit_palette() -> void:
 		(_palette_buttons[type] as BlockTile).text = "" if tight else session.block_name(type)
 
 
+# --------------------------------------------------------------------- time lab --
+
+func get_time_lab() -> TimeLab:
+	return _lab
+
+
+func _on_guess_pressed() -> void:
+	if session.is_running():
+		return
+	sfx.play("tap")
+	_drag.cancel()
+	_lab.view.paint = PipModel.paint
+	_lab.open_guess(session.get_mission().grid, _guess)  # the kernel has no grid before a run
+
+
+func _on_guessed(square: Vector2i) -> void:
+	_guess = square
+	_say("guess_set")
+
+
+func _on_lab_pressed() -> void:
+	if _replay == null or session.is_running():
+		return
+	sfx.play("tap")
+	_drag.cancel()
+	_lab.view.paint = PipModel.paint
+	_lab.open_replay(_replay, _record_words, _guess)
+
+
+## "3   Turn Left", numbered as on the program board.
+func _record_words(record: ActionRecord) -> String:
+	var tile: BlockTile = _board.get_tile(record.block_id)
+	return tile.text if tile != null else ""
+
+
+## Keeps the finished run for Time Lab and answers the child's guess.
+func _keep_run() -> void:
+	var kernel: SimKernel = session.get_kernel()
+	_replay = Replay.new(kernel.get_grid(), kernel.get_records(), kernel.get_start_heading())
+	_pip.lab_button.disabled = false
+	if _guess != TopView.NONE:
+		_say("guess_right" if _replay.end_square() == _guess else "guess_other")
+
+
+## A changed program or mission makes the old recording and guess stale.
+func _forget_run() -> void:
+	_replay = null
+	_guess = TopView.NONE
+	_pip.lab_button.disabled = true
+	_lab.close()
+
+
 func _on_palette_pressed(block_type: String) -> void:
 	if _drag.eats_tap():
 		return
@@ -649,6 +715,7 @@ func _on_program_edited() -> void:
 	_hide_result()
 	_refresh_program()
 	brain.stirred()
+	_forget_run()
 	if not _said_first and session.get_editor().get_block_count() == 1:
 		_said_first = true
 		_say("first_block")
@@ -793,6 +860,11 @@ func _on_speed_pressed() -> void:
 
 
 func _on_run_finished(report: RunReport) -> void:
+	_react_to_run(report)
+	_keep_run()
+
+
+func _react_to_run(report: RunReport) -> void:
 	sfx.stop_motor()
 	music.duck(false)
 	_set_editing_enabled(true)

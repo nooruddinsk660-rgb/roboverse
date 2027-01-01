@@ -1,5 +1,10 @@
 # Changelog
 
+## R6: Time Lab (awaiting phone check)
+
+- Replay a run step by step with Pip's trail, wheel gauges and the block that ran.
+- Guess where Pip will stop before pressing Run.
+
 ## R7: fifteen missions (awaiting phone check)
 
 - Ten new missions with their own stories and Pip lines, in two new yards on the map.

@@ -283,3 +283,7 @@ Pictures drawn in the sandbox count as "looked at", not "verified on device". Ev
 **D97. Several missions may practise one concept.** The journal holds one card per idea.
 
 **D98. New maps are generated from a drawn path and proved first** (`tools/make_missions.py`): shortest program, loop really needed, bolt never a detour. The engine then replays each reference.
+
+**D99. Time Lab replays the kernel's action records on a flat top view.** It cannot disagree with the game and does not depend on the 3D picture.
+
+**D100. A guess is never scored.** Pip says whether it matched. A changed program clears the guess and the recording.

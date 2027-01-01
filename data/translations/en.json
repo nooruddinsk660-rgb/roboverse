@@ -312,5 +312,20 @@
   "mission.w1_m15_grand_delivery.concept": "Delivery",
   "mission.w1_m15_grand_delivery.reflection": "Engineers plan, test, fix and try again.",
   "pip.hello_15": "The grand delivery! I trust your plan.",
-  "pip.done_15": "Delivered! You built all of this."
+  "pip.done_15": "Delivered! You built all of this.",
+  "ui.time_lab": "Time Lab",
+  "ui.guess": "Guess",
+  "ui.guess_prompt": "Where will Pip stop? Tap a square.",
+  "ui.step_of": "Step {used} of {total}",
+  "ui.step_start": "Start",
+  "ui.hit_wall": "Pip bumped here.",
+  "ui.pause": "Pause",
+  "ui.left_wheel": "Left wheel",
+  "ui.right_wheel": "Right wheel",
+  "ui.wheel_back": "back",
+  "ui.wheel_still": "stopped",
+  "ui.wheel_forward": "forward",
+  "pip.guess_set": "Good guess. Press Run and see!",
+  "pip.guess_right": "You guessed right!",
+  "pip.guess_other": "I stopped elsewhere. Try Time Lab."
 }

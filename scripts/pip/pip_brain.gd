@@ -7,7 +7,8 @@ const IDLE_AFTER: float = 25.0
 ## Events with several lines, and how many.
 const TURNS: Dictionary = {"run": 2, "bump": 2, "short": 2, "proud": 2, "hint": 2, "idle": 2, "tap": 4}
 const MOODS: Dictionary = {"hello": "curious", "first_block": "curious", "run": "idle", "bump": "oops",
-		"short": "oops", "done": "proud", "proud": "proud", "hint": "think", "idle": "curious", "tap": "proud"}
+		"short": "oops", "done": "proud", "proud": "proud", "hint": "think", "idle": "curious", "tap": "proud",
+		"guess_set": "curious", "guess_right": "proud", "guess_other": "think"}
 ## Only the quiet moments chirp; runs, bumps and wins already have their sounds.
 const SOUNDS: Dictionary = {"hello": "pip_hello", "first_block": "pip_curious", "hint": "pip_think",
 		"idle": "pip_curious", "tap": "pip_hello"}
