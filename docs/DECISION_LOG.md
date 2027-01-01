@@ -209,3 +209,85 @@ Short, quiet, warm blips; a motor hum that loops without a click and whose pitch
 
 **D65. The playable slice came first, ahead of the 3D spike and the Programming Bench phases.**
 The owner's feedback on the diagnostic build made visible, playable progress the priority. `GameSession` holds all play rules so the screen stays thin and every rule is tested without drawing anything.
+
+## The blank picture on the first phone (2026-12-19)
+
+**D66. The 3D yard is drawn straight into the main window, with no sub-window, no anti-aliasing setting and no sky.**
+The owner's recording showed the new game screen working (buttons, sound) but the 3D picture area completely empty on the Moto g45. The sandbox, which draws in software, had shown it fine. The cause is not confirmed; the three likeliest suspects (the sub-window with anti-aliasing, the sky with reflections, the container around the sub-window) were removed together. A frustum camera lets the picture sit in just the area beside the controls.
+
+**D67. The game checks its own picture and never stays blank.**
+A short while after start it samples the picture area of the screen. If it sees only the plain background twice, it switches to a flat 2D picture of the same yard that needs no 3D support. A healthy picture ends the checks; a screen that cannot be read changes nothing. Threshold: at least 10 percent of sample points must differ from the background.
+
+**D68. An info button shows what the phone is doing.**
+It lists the renderer, graphics chip, window and screen size, the picture checks and the camera. A screenshot of it lets the cause be found without a cable or a log.
+
+**D69. Device gate: nothing visual is "done" until it is seen working on the phone.**
+Pictures drawn in the sandbox count as "looked at", not "verified on device". Every release step ends with the owner's screen recording from the Moto g45, and reports keep the two lists apart.
+
+## R1: it feels great (2026-12-19)
+
+**D70. Feel code watches the simulation and never changes it.** Particles, camera, body motion, music and confetti read the kernel; no result, star or hint depends on them.
+
+**D71. Effects use exact solutions where they exist.** Springs and particle flight are solved in closed form (with a series for tiny drag), so a slow frame cannot make anything explode or drift.
+
+**D72. Quality follows the 95th-percentile frame time, with hysteresis.** Automatic choice never goes above Mid; shadows (High) are chosen by hand and are switched off again if the picture check sees a blank screen.
+
+**D73. All music is generated on the device in small chunks.** No audio files; a few seconds of work spread over frames so start-up never freezes.
+
+**D74. A celebration must be seen.** Confetti is also drawn in front of the results panel.
+
+**D75. Reduced motion is a first-class switch.** It removes particles, shake, camera motion and confetti.
+
+**D76. The program is drawn by its own board, not by containers.** Layout is a pure function; tiles glide to it, so gaps can open under a finger and tests can check the geometry.
+
+**D77. A finger aims at the layout without the gap, half a row above itself.** The targets never move because of the gap, so the marker cannot flicker.
+
+**D78. A held tile is at most 240 wide and shrinks over the bin,** so it never hides where it is going.
+
+**D79. A vertical pull on a long program scrolls; holding still or pulling sideways picks up.** A cancelled touch never edits.
+
+**D80. The execution cursor shows movement, a rim and a pointer, not colour alone,** and holds through the one tick between two commands.
+
+**D81. Interface surfaces are painted from maths into nine-patch textures; no shaders.** One bundled font (Fredoka 600, SIL OFL, licence shipped in the app).
+
+**D82. Yard detail stays inside the draw budget:** one hardware mesh and one baked contact-shadow mesh (10 draws, under 3,000 triangles).
+
+**D83. One JSON save at `user://save.json`, written as tmp, spare, then rename.** Loading tries the file, the tmp, then the spare. A save from a newer version is never overwritten.
+
+**D84. Nothing in a save file is trusted.** Each entry is checked alone; programs go through the normal parser and mission rules.
+
+**D85. Save at once on every edit, star, setting and mission change.** No autosave timer and nothing to lose on a kill.
+
+**D86. No migration code yet: version 1 is the first.** Version 2 must add a step from 1 and a test with a real version 1 file.
+
+**D87. "Start over" sits behind a multiplication question in a fixed rotation and a second confirm.** It is friction, not security. It keeps settings.
+
+**D88. An app shell owns the session, save and sound; the mission screen is one page inside it.** Pages are rebuilt on each visit, so they never show stale progress.
+
+**D89. The world map is drawn flat, not in 3D, until the 3D picture is verified on the phone.** A blank map would be a dead end.
+
+**D90. Mission N+1 opens when N is finished. Paints open at 3, 6, 9, 12 and 15 stars.** Fixed, never random, never lost except by a grown-up's "Start over".
+
+**D91. The grown-ups area holds sound, privacy, support, licences and start over.** Support names no address because none has been decided.
+
+**D92. Pip lives in a corner under the picture: a drawn face and a speech bubble.** It does not depend on the 3D picture.
+
+**D93. Pip's lines take turns in a fixed order, and a long pause gets one gentle nudge only.** No randomness, no nagging.
+
+**D94. A first win gets the story line; a replay does not.** Mission 5 leads to a finale page.
+
+**D95. With large text and a message showing, the palette shrinks to one row of icons.**
+
+**D96. Fifteen missions, one world, shown as three yards of five.** The PRD's first five are unchanged.
+
+**D97. Several missions may practise one concept.** The journal holds one card per idea.
+
+**D98. New maps are generated from a drawn path and proved first** (`tools/make_missions.py`): shortest program, loop really needed, bolt never a detour. The engine then replays each reference.
+
+**D99. Time Lab replays the kernel's action records on a flat top view.** It cannot disagree with the game and does not depend on the 3D picture.
+
+**D100. A guess is never scored.** Pip says whether it matched. A changed program clears the guess and the recording.
+
+**D101. A child's yard is built into an ordinary mission and must pass the same proof** (bolt and flag reachable, reference wins in the engine) before it can be played.
+
+**D102. The Free Yard earns no stars and does not move the campaign place.** It is open from the start.

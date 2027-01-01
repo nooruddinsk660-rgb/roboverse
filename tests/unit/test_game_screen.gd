@@ -214,7 +214,7 @@ func test_next_mission_opens_the_following_one() -> void:
 
 
 func test_the_last_mission_has_no_next_button() -> void:
-	await _open(4)
+	await _open(14)
 	var mission: MissionDefinition = _screen.session.get_mission()
 	_screen.session.get_editor().load_program(mission.reference)
 	await _finish()
@@ -301,12 +301,13 @@ func test_a_bump_shows_the_three_kind_lines_and_flashes_the_block() -> void:
 	assert_eq(_screen.get_glow_block_id(), blocks[1].id)
 
 
-func test_a_bump_wobbles_pip() -> void:
+func test_a_bump_knocks_pip_sparks_and_shakes_the_camera() -> void:
 	await _open(1)
 	_build("FF")
 	await _finish()
-	_screen.get_yard_view()._process(0.02)
-	assert_ne(_screen.get_yard_view().get_pip().rotation.z, 0.0)
+	assert_gt(_screen.feel.particles.count, 0, "sparks")
+	assert_gt(_screen.feel.camera_rig.shake.trauma, 0.0, "shake")
+	assert_ne(_screen.get_yard_view().get_pip().get_body().rotation.z, 0.0, "the nose dips")
 
 
 func test_stopping_short_gives_a_suggestion() -> void:
@@ -412,3 +413,264 @@ func test_the_five_mission_buttons_switch_missions() -> void:
 		await _open(index)
 		assert_eq(_screen.session.get_mission().id, _screen.session.get_mission_ids()[index])
 		assert_true(_screen.get_title_text().begins_with("%d. " % (index + 1)))
+
+
+# ------------------------------------------------ the picture and its safety net ----
+
+func test_the_3d_picture_is_drawn_into_the_main_window_not_a_sub_window() -> void:
+	assert_eq(_screen.find_children("*", "SubViewport", true, false).size(), 0)
+	assert_eq(_screen.find_children("*", "SubViewportContainer", true, false).size(), 0)
+	assert_true(_screen.get_yard_view().get_parent() == _screen)
+
+
+func test_the_picture_starts_in_3d() -> void:
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_true(_screen.get_yard_view().visible)
+	assert_false(_screen.get_flat_view().visible)
+
+
+func test_the_map_sits_inside_the_picture_area_on_every_mission() -> void:
+	for index: int in range(0, 5):
+		await _open(index)
+		await get_tree().process_frame
+		var holder: Control = _screen.get_flat_view().get_parent() as Control
+		var region: Rect2 = holder.get_global_rect()
+		assert_gt(region.size.x, 100.0)
+		var yard: YardView = _screen.get_yard_view()
+		assert_true(yard.get_region().is_equal_approx(region), "the camera knows the picture area")
+		for point: Vector3 in yard.get_yard().get_frame_points():
+			var screen: Vector2 = yard.get_camera().unproject_position(point)
+			assert_true(region.grow(2.0).has_point(screen), "mission %d: %s is outside %s" % [index + 1, str(screen), str(region)])
+
+
+func test_the_controls_do_not_cover_the_picture_area() -> void:
+	var holder: Control = _screen.get_flat_view().get_parent() as Control
+	var region: Rect2 = holder.get_global_rect()
+	for button: Button in [_screen.get_run_button(), _screen.get_hint_button(), _screen.get_sound_button(), _screen.get_mission_button(0)]:
+		assert_false(button.get_global_rect().intersects(region), "%s stays out of the picture" % button.text)
+
+
+func test_the_flat_view_can_take_over() -> void:
+	_screen.use_flat_view("test")
+	assert_eq(_screen.get_render_mode(), "flat")
+	assert_false(_screen.get_yard_view().visible)
+	assert_true(_screen.get_flat_view().visible)
+
+
+func test_the_flat_view_shows_the_current_mission_and_follows_the_run() -> void:
+	_screen.use_flat_view("test")
+	_build("FFF")
+	await _finish()
+	var flat: FlatYardView = _screen.get_flat_view()
+	flat._process(0.016)
+	var goal: Vector2i = _screen.session.get_mission().grid.get_goal()
+	assert_almost_eq(flat._pose.x, float(goal.x), 0.01)
+	assert_true(_screen.is_result_visible(), "the game still works in the flat view")
+
+
+func test_the_flat_view_survives_changing_mission() -> void:
+	_screen.use_flat_view("test")
+	await _open(3)
+	assert_eq(_screen.get_render_mode(), "flat")
+	assert_gt(float(_screen.get_flat_view().get_layout()["tile"]), 10.0)
+
+
+func test_the_3d_view_can_come_back() -> void:
+	_screen.use_flat_view("test")
+	_screen.use_3d_view()
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_true(_screen.get_yard_view().visible)
+	assert_false(_screen.get_flat_view().visible)
+
+
+func test_one_blank_check_is_not_enough_to_switch() -> void:
+	_screen.apply_probe_result(0.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+
+
+func test_two_blank_checks_switch_to_the_flat_view() -> void:
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.01)
+	assert_eq(_screen.get_render_mode(), "flat")
+	var text: String = "\n".join(_screen.get_info_lines())
+	assert_string_contains(text, "the 3D picture was blank")
+
+
+func test_a_healthy_check_keeps_the_3d_view_for_good() -> void:
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.8)
+	_screen.apply_probe_result(0.0)
+	_screen.apply_probe_result(0.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+
+
+func test_a_check_that_cannot_read_the_screen_changes_nothing() -> void:
+	for _i: int in 5:
+		_screen.apply_probe_result(-1.0)
+	assert_eq(_screen.get_render_mode(), "3d")
+	assert_eq(_screen.get_probe_log().size(), 5)
+
+
+func test_the_checks_are_logged_for_the_info_panel() -> void:
+	_screen.apply_probe_result(0.62)
+	assert_eq(_screen.get_probe_log()[0], "Picture check 1: 62% of the picture area shows scene")
+
+
+func test_the_self_check_is_off_without_a_display() -> void:
+	assert_false(_screen.probe_enabled, "tests run headless, where nothing can be drawn to check")
+
+
+func test_the_info_button_shows_and_hides_the_panel() -> void:
+	assert_false(_screen.is_info_visible())
+	_press(_screen.get_info_button())
+	assert_true(_screen.is_info_visible())
+	_press(_screen.get_info_button())
+	assert_false(_screen.is_info_visible())
+
+
+func test_the_info_lines_describe_the_picture_and_the_graphics() -> void:
+	var text: String = "\n".join(_screen.get_info_lines())
+	for label: String in ["Picture: 3d", "Renderer:", "Graphics:", "Camera:", "Picture area:", "3D nodes:"]:
+		assert_string_contains(text, label)
+
+
+# ----------------------------------------------------------------- game feel ----
+
+func test_a_new_block_pops() -> void:
+	_build("F")
+	assert_eq(_screen.get_pop_count(), 1)
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	assert_eq(_screen.get_pop_count(), 0, "it settles back")
+
+
+func test_an_undo_does_not_pop_anything() -> void:
+	_build("FF")
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	_press(_screen.get_undo_button())
+	assert_eq(_screen.get_pop_count(), 0)
+
+
+func test_the_earned_stars_pop_in_one_after_another() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	_screen.session.get_driver().step_ticks(500000)
+	# Godot never lets a scale be exactly zero, so "hidden" means practically zero.
+	assert_lt(_screen.get_star_scale(0), 0.001, "hidden until its turn")
+	assert_lt(_screen.get_star_scale(2), 0.001)
+	for _i: int in 30:
+		_screen._process(1.0 / 60.0)
+	assert_gt(_screen.get_star_scale(0), 0.5)
+	assert_lt(_screen.get_star_scale(2), 0.001, "the third has not arrived yet")
+	for _i: int in 120:
+		_screen._process(1.0 / 60.0)
+	for index: int in 3:
+		assert_almost_eq(_screen.get_star_scale(index), 1.0, 0.001)
+
+
+func test_winning_brings_confetti_and_a_push_in() -> void:
+	_build("FFF")
+	await _finish()
+	assert_eq(_screen.feel.camera_rig.zoom_spring.target, CameraRig.PUSH_ZOOM)
+
+
+func test_the_quality_switch_cycles_and_controls_shadows() -> void:
+	_press(_screen.get_info_button())
+	var button: Button = _screen.get_quality_button()
+	assert_eq(button.text, "Quality: Auto")
+	_press(button)
+	assert_eq(button.text, "Quality: Low")
+	_screen._process(0.016)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.LOW)
+	_press(button)
+	assert_eq(button.text, "Quality: Mid")
+	_press(button)
+	assert_eq(button.text, "Quality: High")
+	_screen._process(0.016)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.HIGH)
+	assert_true(_screen.get_yard_view().get_sun().shadow_enabled)
+	_press(button)
+	assert_eq(button.text, "Quality: Auto")
+	_screen._process(0.016)
+	assert_false(_screen.get_yard_view().get_sun().shadow_enabled)
+
+
+func test_shadows_that_blank_the_picture_are_switched_back_off() -> void:
+	_press(_screen.get_info_button())
+	for _i: int in 3:
+		_press(_screen.get_quality_button())  # to High
+	_screen._process(0.016)
+	_screen.apply_tier_probe_result(0.0)
+	assert_eq(_screen.feel.get_tier(), QualityMonitor.Tier.MID)
+	assert_false(_screen.get_yard_view().get_sun().shadow_enabled)
+	assert_eq(_screen.get_quality_button().text, "Quality: Mid")
+
+
+func test_healthy_shadows_stay_on() -> void:
+	_press(_screen.get_info_button())
+	for _i: int in 3:
+		_press(_screen.get_quality_button())
+	_screen._process(0.016)
+	_screen.apply_tier_probe_result(0.7)
+	assert_true(_screen.get_yard_view().get_sun().shadow_enabled)
+
+
+func test_the_motion_switch_reduces_motion() -> void:
+	_press(_screen.get_info_button())
+	_press(_screen.get_motion_button())
+	assert_true(_screen.feel.reduced_motion)
+	assert_eq(_screen.get_motion_button().text, "Motion: Reduced")
+	_press(_screen.get_motion_button())
+	assert_false(_screen.feel.reduced_motion)
+
+
+func test_music_is_not_built_without_a_display() -> void:
+	assert_false(_screen.music_enabled)
+	assert_false(_screen.music.is_ready())
+
+
+func test_running_ducks_the_music_and_finishing_restores_it() -> void:
+	_build("FFF")
+	_press(_screen.get_run_button())
+	assert_true(_screen.music.is_ducked())
+	_screen.session.get_driver().step_ticks(500000)
+	assert_false(_screen.music.is_ducked())
+
+
+func test_muting_the_sound_also_mutes_the_music() -> void:
+	_press(_screen.get_sound_button())
+	assert_true(_screen.music.muted)
+	_press(_screen.get_sound_button())
+	assert_false(_screen.music.muted)
+
+
+func test_the_info_panel_reports_quality_effects_and_music() -> void:
+	var text: String = "\n".join(_screen.get_info_lines())
+	for label: String in ["Quality:", "95th percentile", "Effects:", "Music:"]:
+		assert_string_contains(text, label)
+
+
+func test_the_camera_eases_in_when_a_mission_opens() -> void:
+	await _open(1)
+	assert_gt(_screen.feel.camera_rig.zoom(), 1.02)
+
+
+func test_winning_bursts_confetti_in_front_of_the_results() -> void:
+	_build("FFF")
+	await _finish()
+	_screen.get_confetti()._process(0.016)
+	assert_true(_screen.get_confetti().is_busy())
+	assert_gt(_screen.get_confetti().system.count, 0)
+	assert_eq(_screen.get_confetti().get_index(), _screen.get_child_count() - 1, "drawn last, so in front")
+	_press(_screen.get_again_button())
+	assert_false(_screen.get_confetti().is_busy(), "it clears when the result closes")
+
+
+func test_reduced_motion_means_no_confetti() -> void:
+	_press(_screen.get_info_button())
+	_press(_screen.get_motion_button())
+	_press(_screen.get_info_button())
+	_build("FFF")
+	await _finish()
+	assert_false(_screen.get_confetti().is_busy())

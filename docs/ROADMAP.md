@@ -57,3 +57,9 @@ The diagnostic build proved the pipeline but gave nothing to see or play, so a p
 3. Speed measurements and tuning on the Moto g45 (Phase 1's benchmark, now on real content).
 4. Start screen, world map, mission brief, garage, settings, parent area (Phase 5).
 5. Time Lab in 3D (Phase 6), sound and polish (Phase 7), validation and release (Phase 8).
+
+## 8. Progress (2026-12-19)
+
+- **R0 It shows:** fix built; waiting for the owner's recording.
+- **R1 It feels great:** built and tested in the sandbox; waiting for the owner's recording (`docs/phases/R1_FEEL/DEVICE_CHECKLIST.md`). Under the device gate (D69) neither step is "done" yet.
+- **Next:** R2 drag and drop, after the recording.

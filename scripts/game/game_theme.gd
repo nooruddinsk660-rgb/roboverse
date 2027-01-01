@@ -4,7 +4,7 @@ extends RefCounted
 ## and bright toy colours for the blocks. Built in code, one place to change.
 
 const INK := Color("eef2f7")
-const INK_DIM := Color("aab6c5")
+const INK_DIM := Color("e0cdb0")
 const PANEL := Color("212833")
 const PANEL_EDGE := Color("46546a")
 const BUTTON := Color("39444f")
@@ -44,11 +44,11 @@ static func box(fill: Color, edge: Color, border: int = 2, radius: int = 3) -> S
 
 ## A button look for a fill colour (normal, hover, pressed, disabled).
 static func apply_button_look(button: Button, fill: Color, text_colour: Color = INK) -> void:
-	button.add_theme_stylebox_override("normal", box(fill, fill.lightened(0.35), 3))
-	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), fill.lightened(0.5), 3))
-	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.2), fill.lightened(0.2), 3))
+	button.add_theme_stylebox_override("normal", UiSkin.button(fill, false))
+	button.add_theme_stylebox_override("hover", UiSkin.button(fill.lightened(0.08), false))
+	button.add_theme_stylebox_override("pressed", UiSkin.button(fill.darkened(0.12), true))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("disabled", box(fill.darkened(0.45), fill.darkened(0.2), 3))
+	button.add_theme_stylebox_override("disabled", UiSkin.button(fill.darkened(0.45), false))
 	button.add_theme_color_override("font_color", text_colour)
 	button.add_theme_color_override("font_hover_color", text_colour)
 	button.add_theme_color_override("font_pressed_color", text_colour)
@@ -57,16 +57,17 @@ static func apply_button_look(button: Button, fill: Color, text_colour: Color = 
 
 static func build() -> Theme:
 	var theme := Theme.new()
+	theme.default_font = preload("res://assets/fonts/fredoka_600.woff2")
 	theme.default_font_size = 24
 	theme.set_color("font_color", "Label", INK)
-	theme.set_stylebox("panel", "PanelContainer", box(PANEL, PANEL_EDGE, 2, 3))
-	theme.set_stylebox("normal", "Button", box(BUTTON, BUTTON_EDGE, 2))
-	theme.set_stylebox("hover", "Button", box(BUTTON.lightened(0.1), BUTTON_EDGE.lightened(0.2), 2))
-	theme.set_stylebox("pressed", "Button", box(BUTTON.darkened(0.2), BUTTON_EDGE, 2))
-	theme.set_stylebox("disabled", "Button", box(BUTTON.darkened(0.4), BUTTON_EDGE.darkened(0.4), 2))
+	theme.set_stylebox("panel", "PanelContainer", UiSkin.bench())
+	theme.set_stylebox("normal", "Button", UiSkin.button(BUTTON, false))
+	theme.set_stylebox("hover", "Button", UiSkin.button(BUTTON.lightened(0.08), false))
+	theme.set_stylebox("pressed", "Button", UiSkin.button(BUTTON.darkened(0.12), true))
+	theme.set_stylebox("disabled", "Button", UiSkin.button(BUTTON.darkened(0.4), false))
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	theme.set_color("font_color", "Button", INK)
 	theme.set_color("font_hover_color", "Button", INK)
 	theme.set_color("font_pressed_color", "Button", INK)
-	theme.set_color("font_disabled_color", "Button", INK_DIM.darkened(0.3))
+	theme.set_color("font_disabled_color", "Button", INK_DIM.darkened(0.2))
 	return theme

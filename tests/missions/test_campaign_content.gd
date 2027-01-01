@@ -10,6 +10,10 @@ const M3: String = "w1_m3_follow_the_route"
 const M4: String = "w1_m4_repeat_the_steps"
 const M5: String = "w1_m5_workshop_delivery"
 const ORDER: Array[String] = [M1, M2, M3, M4, M5]
+## Missions added after the PRD's five (proved in test_more_missions.gd).
+const LATER: Array[String] = ["w1_m6_round_the_shed", "w1_m7_left_lane", "w1_m8_crate_maze", "w1_m9_long_hall",
+		"w1_m10_square_patrol", "w1_m11_big_stairs", "w1_m12_zigzag_dock", "w1_m13_two_halls",
+		"w1_m14_stairs_and_hall", "w1_m15_grand_delivery"]
 
 ## The Mission 4 baseline exactly as written in the PRD (section 7).
 const PRD_MISSION_FOUR: String = """{
@@ -98,13 +102,16 @@ func test_the_campaign_has_the_three_worlds_of_the_prd() -> void:
 		assert_true(world.mission_ids.is_empty(), "%s holds no fake missions" % world.id)
 
 
-func test_world_one_has_the_five_missions_in_prd_order() -> void:
-	assert_eq(_campaign.get_world_mission_ids(1), ORDER)
-	assert_eq(_campaign.all_mission_ids(), ORDER)
+func test_world_one_starts_with_the_five_missions_in_prd_order() -> void:
+	var all: Array[String] = []
+	all.append_array(ORDER)
+	all.append_array(LATER)
+	assert_eq(_campaign.get_world_mission_ids(1), all)
+	assert_eq(_campaign.all_mission_ids(), all)
 	assert_eq(_campaign.get_first_mission_id(), M1)
-	for i: int in ORDER.size():
-		assert_eq(_campaign.get_mission_number(ORDER[i]), i + 1)
-		assert_eq(_campaign.next_mission_id(ORDER[i]), ORDER[i + 1] if i + 1 < ORDER.size() else "")
+	for i: int in all.size():
+		assert_eq(_campaign.get_mission_number(all[i]), i + 1)
+		assert_eq(_campaign.next_mission_id(all[i]), all[i + 1] if i + 1 < all.size() else "")
 
 
 func test_prd_limits_for_every_mission() -> void:
@@ -438,7 +445,7 @@ func test_text_is_plain_and_finished() -> void:
 	var table: Translations = _translations()
 	# Check the text as the child sees it: placeholders replaced by typical short values.
 	var sample: Dictionary = {"instruction": 12, "block": "Move Forward", "pass": 5, "total": 9,
-			"suggested": "Turn Right", "par": 10, "min": 2, "max": 9, "limit": 64}
+			"suggested": "Turn Right", "par": 10, "min": 2, "max": 9, "limit": 64, "a": 12, "b": 8}
 	for key: Variant in table.keys():
 		var text: String = table.format(key, sample)
 		for banned: String in ["todo", "tbd", "lorem", "xxx", "placeholder", "fixme"]:
@@ -495,7 +502,7 @@ func test_there_is_no_text_for_things_that_do_not_exist() -> void:
 		var parts: PackedStringArray = (key as String).split(".")
 		if parts[0] == "mission":
 			assert_eq(parts.size(), 3, key)
-			assert_true(ORDER.has(parts[1]), "%s belongs to no mission" % key)
+			assert_true(ORDER.has(parts[1]) or LATER.has(parts[1]) or parts[1] == FreeYard.ID, "%s belongs to no mission" % key)
 			assert_true(known_fields.has(parts[2]), "%s is not a known field" % key)
 		elif parts[0] == "world":
 			var world_ids: Array[String] = []

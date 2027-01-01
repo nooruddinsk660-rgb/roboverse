@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "w1_m8_crate_maze",
+  "world": 1,
+  "layout": [
+    "S..##",
+    "##..*",
+    "####.",
+    "####G"
+  ],
+  "start_heading": "E",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right"
+  ],
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 13,
+  "par_blocks": 10,
+  "reference": [
+    {
+      "id": "ref_1",
+      "t": "forward"
+    },
+    {
+      "id": "ref_2",
+      "t": "forward"
+    },
+    {
+      "id": "ref_3",
+      "t": "turn_right"
+    },
+    {
+      "id": "ref_4",
+      "t": "forward"
+    },
+    {
+      "id": "ref_5",
+      "t": "turn_left"
+    },
+    {
+      "id": "ref_6",
+      "t": "forward"
+    },
+    {
+      "id": "ref_7",
+      "t": "forward"
+    },
+    {
+      "id": "ref_8",
+      "t": "turn_right"
+    },
+    {
+      "id": "ref_9",
+      "t": "forward"
+    },
+    {
+      "id": "ref_10",
+      "t": "forward"
+    }
+  ]
+}

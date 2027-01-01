@@ -1,5 +1,44 @@
 # Changelog
 
+## Free Yard (awaiting phone check)
+
+- Draw your own yard, then code Pip through it. It is saved between launches.
+
+## R6: Time Lab (awaiting phone check)
+
+- Replay a run step by step with Pip's trail, wheel gauges and the block that ran.
+- Guess where Pip will stop before pressing Run.
+
+## R7: fifteen missions (awaiting phone check)
+
+- Ten new missions with their own stories and Pip lines, in two new yards on the map.
+
+## R5: Pip comes alive (awaiting phone check)
+
+- Pip has a face, moods, chirps and lines; tap Pip to hear it answer.
+- A story through World 1 and a finale after the last delivery.
+- Fixed: large text plus a feedback message left only one program block in view.
+- Fixed: leaving the mission screen could raise an error from a delayed layout update.
+
+## R4: screens around the missions (awaiting phone check)
+
+- Welcome, Home, Map with locks, mission briefs, Garage paints, Journal, Grown-ups area.
+- Android Back button works on every screen.
+
+## R3: saving (awaiting phone check)
+
+- Stars, a program per mission, last mission and settings survive closing or killing the game.
+- Damaged files fall back to a spare copy.
+- Settings panel, large text, grown-up gated "Start over", Redo button.
+- Fixed: speed 2x was silently dropped on a new mission while the button still showed it.
+
+## R2: drag and drop and a new look (awaiting phone check)
+
+- Drag blocks from the palette, reorder, move into and out of a Repeat, drag to a bin.
+- Execution cursor and Repeat pass counter.
+- Interlocking painted tiles with icons, wood-and-steel panels, Fredoka font.
+- Yard: wooden rail, brass corners, rivets, soft contact shadows.
+
 ## Unreleased
 
 ### Added (M2, component 5: hints and failure feedback; logic only)
@@ -11,6 +50,14 @@
 - 84 child-facing texts in `data/translations/en.json` (hints, feedback, edit refusals, star goals, block names).
 - `docs/ROADMAP.md`, decisions D46 to D57, `docs/reports/M2_HINTS_AND_FEEDBACK.md`.
 - 206 more tests and 66 more mutants (118 in total).
+
+### Added (R1: it feels great, 2026-12-19)
+- Dust, sparks, sparkles, confetti; Pip's lean, squash, antenna and blink; camera intro, shake and push-in; popping blocks and stars; generated music with ducking; quality tiers and a reduced-motion switch. Documentation in `docs/phases/R1_FEEL/`.
+- 1,265 tests, 191 mutants. Not yet seen on the phone.
+
+### Fixed (2026-12-19, after the owner's second recording)
+- The 3D picture was blank on the Moto g45 while the controls and sound worked. The 3D now draws straight into the main window (no sub-window, no anti-aliasing, no sky), a self-check switches to a flat 2D picture if the 3D is blank, and an info button shows the phone's graphics state (`RenderProbe`, `FlatYardView`, `DeviceInfo`; decisions D66 to D69).
+- 1,071 tests, 155 mutants (all killed). Not yet seen working on the phone: see `docs/reports/PHASE0_PICTURE_FIX.md`.
 
 ### Added (first playable 3D build)
 - All five missions playable in 3D: wooden yard, steel walls, goal flag, spinning bolt, Pip with spinning wheels (`scripts/presentation/`).

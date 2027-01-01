@@ -6,11 +6,69 @@
       "number": 1,
       "status": "playable",
       "missions": [
-        { "id": "w1_m1_wake_up_pip", "concept": "motors", "guided_tutorial": true },
-        { "id": "w1_m2_turn_at_the_sign", "concept": "direction" },
-        { "id": "w1_m3_follow_the_route", "concept": "sequence" },
-        { "id": "w1_m4_repeat_the_steps", "concept": "loops" },
-        { "id": "w1_m5_workshop_delivery", "concept": "delivery", "package_attached": true }
+        {
+          "id": "w1_m1_wake_up_pip",
+          "concept": "motors",
+          "guided_tutorial": true
+        },
+        {
+          "id": "w1_m2_turn_at_the_sign",
+          "concept": "direction"
+        },
+        {
+          "id": "w1_m3_follow_the_route",
+          "concept": "sequence"
+        },
+        {
+          "id": "w1_m4_repeat_the_steps",
+          "concept": "loops"
+        },
+        {
+          "id": "w1_m5_workshop_delivery",
+          "concept": "delivery",
+          "package_attached": true
+        },
+        {
+          "id": "w1_m6_round_the_shed",
+          "concept": "direction"
+        },
+        {
+          "id": "w1_m7_left_lane",
+          "concept": "direction"
+        },
+        {
+          "id": "w1_m8_crate_maze",
+          "concept": "sequence"
+        },
+        {
+          "id": "w1_m9_long_hall",
+          "concept": "loops"
+        },
+        {
+          "id": "w1_m10_square_patrol",
+          "concept": "loops"
+        },
+        {
+          "id": "w1_m11_big_stairs",
+          "concept": "loops"
+        },
+        {
+          "id": "w1_m12_zigzag_dock",
+          "concept": "loops"
+        },
+        {
+          "id": "w1_m13_two_halls",
+          "concept": "delivery"
+        },
+        {
+          "id": "w1_m14_stairs_and_hall",
+          "concept": "delivery"
+        },
+        {
+          "id": "w1_m15_grand_delivery",
+          "concept": "delivery",
+          "package_attached": true
+        }
       ]
     },
     {

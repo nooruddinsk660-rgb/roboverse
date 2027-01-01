@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "w1_m7_left_lane",
+  "world": 1,
+  "layout": [
+    "G##",
+    ".##",
+    ".*.",
+    "##.",
+    "##S"
+  ],
+  "start_heading": "N",
+  "allowed_blocks": [
+    "forward",
+    "turn_left",
+    "turn_right"
+  ],
+  "block_count_policy": "all_nodes",
+  "bonus_policy": "collect_on_entry",
+  "max_blocks": 11,
+  "par_blocks": 8,
+  "reference": [
+    {
+      "id": "ref_1",
+      "t": "forward"
+    },
+    {
+      "id": "ref_2",
+      "t": "forward"
+    },
+    {
+      "id": "ref_3",
+      "t": "turn_left"
+    },
+    {
+      "id": "ref_4",
+      "t": "forward"
+    },
+    {
+      "id": "ref_5",
+      "t": "forward"
+    },
+    {
+      "id": "ref_6",
+      "t": "turn_right"
+    },
+    {
+      "id": "ref_7",
+      "t": "forward"
+    },
+    {
+      "id": "ref_8",
+      "t": "forward"
+    }
+  ]
+}

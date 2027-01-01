@@ -28,7 +28,9 @@ The sandbox can draw with the same OpenGL ES 3 family of renderer the phone uses
 
 ## Verified on device
 
-Not this build. The earlier diagnostic APK was installed and ran on the Moto g45 (the owner's screen recording): all five campaign missions scored 3 of 3 stars on the phone, the feedback and hint sentences rendered, and the Pip demo drove Mission 4 to the flag with the bolt collected. That proves the build pipeline, the data packing and the logic on the phone.
+**Update 2026-12-19:** the owner's recording of this build on the Moto g45 showed the controls, blocks, feedback and sound working, but the 3D picture blank. See `PHASE0_PICTURE_FIX.md`.
+
+Original note: not this build. The earlier diagnostic APK was installed and ran on the Moto g45 (the owner's screen recording): all five campaign missions scored 3 of 3 stars on the phone, the feedback and hint sentences rendered, and the Pip demo drove Mission 4 to the flag with the bolt collected. That proves the build pipeline, the data packing and the logic on the phone.
 
 ## Not yet verified
 

@@ -32,8 +32,8 @@ func _build(letters: String) -> void:
 				_session.tap_add("turn_right")
 
 
-func test_the_default_session_has_five_missions() -> void:
-	assert_eq(_ids.size(), 5)
+func test_the_default_session_has_fifteen_missions() -> void:
+	assert_eq(_ids.size(), 15)
 	assert_eq(_session.get_mission().id, _ids[0])
 	assert_eq(_session.get_mission_number(), 1)
 
@@ -283,10 +283,10 @@ func test_next_mission_moves_on_and_stops_at_the_end() -> void:
 	assert_true(_session.has_next_mission())
 	assert_true(_session.open_next_mission())
 	assert_eq(_session.get_mission().id, _ids[1])
-	_session.open_mission(_ids[4])
+	_session.open_mission(_ids[14])
 	assert_false(_session.has_next_mission())
 	assert_false(_session.open_next_mission())
-	assert_eq(_session.get_mission().id, _ids[4])
+	assert_eq(_session.get_mission().id, _ids[14])
 
 
 func test_every_mission_reference_solution_wins_with_three_stars_in_the_session() -> void:

@@ -231,7 +231,7 @@ func test_the_interface_has_labels_to_check() -> void:
 
 func test_interface_labels_are_short_and_plain() -> void:
 	for key: String in _ui_keys():
-		var filled: String = _text.format(key, {"used": 12, "limit": 64})
+		var filled: String = _text.format(key, {"used": 12, "limit": 64, "pass": 5, "total": 9, "a": 12, "b": 8, "min": 9})
 		assert_lte(filled.length(), 40, "%s is short enough for a button: %s" % [key, filled])
 		assert_false(filled.contains("{"), key)
 		assert_false(filled.contains("_"), key)
@@ -244,5 +244,8 @@ func test_interface_labels_are_short_and_plain() -> void:
 func test_every_interface_label_the_screen_needs_exists() -> void:
 	for key: String in ["ui.blocks", "ui.program", "ui.blocks_used", "ui.empty_program", "ui.run", "ui.running",
 			"ui.reset", "ui.hint", "ui.undo", "ui.delete", "ui.clear", "ui.speed_1", "ui.speed_2", "ui.sound_on",
-			"ui.sound_off", "ui.next", "ui.again", "ui.complete", "ui.add_inside", "ui.times"]:
+			"ui.sound_off", "ui.next", "ui.again", "ui.complete", "ui.add_inside", "ui.times",
+			"ui.drop_remove", "ui.pass_of",
+			"ui.redo", "ui.settings", "ui.motion_full", "ui.motion_less", "ui.text_normal", "ui.text_large",
+			"ui.start_over", "ui.close", "ui.grownups", "ui.gate_question", "ui.erase_question", "ui.keep", "ui.erase"]:
 		assert_true(_text.has(key), key)
